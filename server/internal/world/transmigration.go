@@ -36,8 +36,8 @@ const (
 )
 
 const (
-	transMax      = 6     // _TRANS_6
-	transMinLevel = 80    // NPC_TransmigrationCheck / NPC_PetTransManCheck
+	transMax      = 5     // 人物最多 5 次转生（_TRANS_6 已关闭）
+	transMinLevel = 120   // NPC_TransmigrationCheck / NPC_PetTransManCheck（H5 改：120 级以上才能转生）
 	transPetRebel = 718   // 玛蕾菲雅（一转用）
 	transPetRebl2 = 401   // 玛蕾菲雅（_PET_2TRANS：二转用）
 	transShard    = 20613 // 魔界之门的碎片
@@ -48,7 +48,7 @@ var (
 	transElders     = []string{"samugiru", "marinasu", "jaja", "karutarna"} // 出生村（CHAR_SAVEPOINT 的位元 0..3）
 	transGuardians  = [4]int{693, 694, 695, 696}                            // 守护兽的模板
 	transElderPets  = []int{2, 112, 102, 34}                                // 第 6 转要的二转长老宠
-	transNeedEvents = []int{39, 40, 42, 46}
+	transNeedEvents = []int{}                                               // H5 改：人物转生不再要求四大长老试炼（39/40/42/46）
 	transSixEvents  = []int{63, 136, 175, 176}
 	// questTbl：转生时数做完了几个，算进新的基本状态（NPC_TransmigrationQuestCheck）
 	transQuests = []int{1, 2, 4, 5, 8, 12, 14, 15, 16, 17, 19, 22, 27, 30, 31, 34, 35, 38, 44, 45}
@@ -199,33 +199,10 @@ func (w *World) transRequirements(p *entity) (int, string) {
 	if p.char.Level < transMinLevel {
 		return -1, ""
 	}
+	// H5 改（同旧服）：守护兽 / 2 转长老宠 / 魔界之门碎片的条件也放开，转生只看等级。
 	for _, ev := range transNeedEvents {
 		if !p.eventDone(ev) {
 			return -1, ""
-		}
-	}
-	switch {
-	case num < 4:
-		if transFindPet(p, func(pet *Pet) bool { return pet.TempNo == transGuardians[num] }) < 0 {
-			return -1, ""
-		}
-	case num == 4:
-		for _, t := range transGuardians {
-			if transFindPet(p, func(pet *Pet) bool { return pet.TempNo == t }) < 0 {
-				return -1, ""
-			}
-		}
-	default: // 第 6 转
-		if transFindPet(p, transSixPetOK) < 0 {
-			return -1, "你没有带2转的宠物哦!"
-		}
-		for _, ev := range transSixEvents {
-			if !p.eventDone(ev) {
-				return -1, ""
-			}
-		}
-		if w.countItem(p, transShard) < 15 {
-			return -1, "你没有带15个魔界之门的碎片哦!"
 		}
 	}
 	return num, ""
@@ -334,9 +311,6 @@ func (w *World) transmigrate(p *entity, arg string, village int) (completed bool
 	if list := strings.Split(transVillageArg(arg, village, "Present"), "."); next-1 < len(list) {
 		present = data.Atoi(list[next-1])
 	}
-	if next == transMax {
-		present = transSixPet
-	}
 	if !w.transDelPets(p, c.Trans) {
 		return false
 	}
@@ -356,6 +330,15 @@ func (w *World) transmigrate(p *entity, arg string, village int) (completed bool
 		pet := w.petFromEnemy(en) // NPC_TransmigrationAddPet：ENEMY_createPetFromEnemyIndex
 		w.addPet(p, pet)
 		w.sysMsg(p, "拿到"+pet.Name+"。", colorWhite)
+	}
+	if next == 5 { // 4 转 5：送机暴骑乘学习同意书 + 6 大骑宠证书
+		// 机暴证（RIDE_PET0）+ 白象 / 金飞 / 红狗 / 蓝龙 / 绿甲 / 红蛙 六本骑乘书
+		for _, id := range []int{20296, 26003, 26008, 26004, 26006, 26005, 26007} {
+			if def := w.game.Items[id]; def != nil {
+				w.addItem(p.inv, w.newItem(def))
+			}
+		}
+		w.sysMsg(p, "获得机暴骑乘学习同意书及 6 大骑宠证书。", colorWhite)
 	}
 	c.Elder = village // CHAR_LASTTALKELDER
 	w.petsChanged(p)
@@ -435,7 +418,7 @@ func (w *World) transStatus(p *entity) {
 	c.TransEq = tQuest<<16 + tLevel
 	total := c.Vital*100 + c.Str*100 + rawToughness(c) + c.Dex*100
 	old := float64(total) / 100
-	if c.Trans == transMax {
+	if c.Trans == 6 {
 		old = 620
 	}
 	ans := float64(int(old/12 + float64(tQuest)/4 + float64(tLevel-c.Trans*85)/4))
@@ -482,7 +465,7 @@ func (w *World) transFlags(p *entity) {
 		p.setEventDone(transSetEnd[i])
 		w.addFMAdv(p, transSetEnd[i])
 	}
-	if c.Trans == transMax {
+	if c.Trans == 6 {
 		for _, ev := range transSixEvents {
 			p.setEventDone(ev)
 		}
@@ -567,15 +550,10 @@ func (w *World) petTransReply(p, n *entity, win *npcWindow, button int, input st
 	}
 }
 
-// petTransCheck 是 NPC_PetTransManCheck：80 级以上、事件 4 / 69 / 70 做完、只带着一只玛蕾菲雅。
+// petTransCheck 是 NPC_PetTransManCheck：120 级以上（事件 4 / 69 / 70 已不要求）、只带着一只玛蕾菲雅。
 func (w *World) petTransCheck(p *entity) bool {
 	if p.char.Level < transMinLevel {
 		return false
-	}
-	for _, ev := range []int{4, 69, 70} {
-		if !p.eventDone(ev) {
-			return false
-		}
 	}
 	n := 0
 	for _, pet := range p.pets.Pets {
@@ -592,7 +570,7 @@ func (w *World) petTransCheck(p *entity) bool {
 // marefia 是 NPC_PetTransManStatus 找的那只：自己的 79 级玛蕾菲雅（要转的宠物还没转过时 718 或 401，转过一次时只认 401）。
 func (w *World) marefia(p *entity, tran int) *Pet {
 	for _, pet := range p.pets.Pets {
-		if pet == nil || pet.Level != 79 || pet.Owner != p.char.ID {
+		if pet == nil || pet.Level != 79 || pet.Owner != 0 && pet.Owner != p.char.ID {
 			continue
 		}
 		if pet.TempNo == transPetRebl2 || (tran == 0 && pet.TempNo == transPetRebel) {

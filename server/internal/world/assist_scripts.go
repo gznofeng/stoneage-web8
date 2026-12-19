@@ -274,7 +274,7 @@ func (w *World) AssistCatalogRequest(charID, checkSeq int) {
 			case darkChainID:
 				entry.Reason = w.darkDepartureReason(e)
 				entry.StartAnyway = entry.Reason != "" && e.char.Trans < transMax
-				if e.char.Trans >= transMax-1 {
+				if transMax >= 6 && e.char.Trans >= transMax-1 {
 					entry.Purpose = "80 级并完成四洞后，从吉鲁岛西侧或漆黑洞内接续，连做包含精灵王对话。" + w.rebirthDeliveryNote(e)
 					entry.Steps[1] = "核对二转长老宠、任务进度与碎片"
 				} else {

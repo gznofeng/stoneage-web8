@@ -61,7 +61,7 @@ func (w *World) rebirthRequirements(e *entity, allowCapture bool) string {
 		return "请先取得原生村庄记录点"
 	}
 	if status, detail := w.transRequirements(e); status != e.char.Trans && !(allowCapture && residentMissingRebirthGuardian(e) != 0) {
-		if e.char.Trans == transMax-1 {
+		if transMax >= 6 && e.char.Trans == transMax-1 {
 			if transFindPet(e, transSixPetOK) < 0 {
 				return "请带上二转长老宠（乌力乌力、凯比、克克尔或威伯）"
 			}

@@ -41,7 +41,7 @@ func (w *World) darkKnowledgeFor(e *entity) *questKnowledge {
 	d.NextRebirth = e.char.Trans + 1
 	d.Missing = missingDarkGuardians(e)
 	d.Reserve = max(0, len(d.Missing)-d.FreePets)
-	if d.NextRebirth == transMax {
+	if transMax >= 6 && d.NextRebirth == transMax {
 		d.SixthQuests = pendingSixthQuests(e)
 		d.NeedsElder = transFindPet(e, transSixPetOK) < 0
 		d.Short = max(0, 15-d.Shards)
