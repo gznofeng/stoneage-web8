@@ -45,7 +45,7 @@ rules:
   residentPetFusion: false # AI 居民也走融合链路（#584）；预设关闭，要 petFusion 也开着才有作用
   encounterRate: 1        # 遇敌机率倍率（0 不会遇敌）
   turnTime: 30            # 每回合选指令的秒数（5..300）--------30
-  levelUpPoints: 5        # 人物每升一级的加点 ----------3
+  levelUpPoints: 3        # 人物每升一级的加点 ----------3
   groundItem: 5          # 丢在地上的道具几秒后消失 ----------20
   groundPet: 5           # 丢在地上的宠物几秒后消失 ---------30
   groundGold: 20        # 丢在地上的石币几秒后消失 ----------1800
