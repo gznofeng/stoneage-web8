@@ -621,6 +621,7 @@ class FieldScreen implements Screen {
     chat,
     returnHome: () => app.net?.send({ t: "ReturnHome" }),
     statUp: (stat) => app.net?.send({ t: "StatUp", stat }),
+    attrReset: (earth, water, fire, wind) => app.net?.send({ t: "AttrReset", earth, water, fire, wind }),
     itemMove: (from, to) => app.net?.send({ t: "ItemMove", from, to }),
     itemUse: useFieldItem,
     magicUse: (slot, target) => { audio.se(100); app.net?.send({ t: "MagicUse", slot, target }); },

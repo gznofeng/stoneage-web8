@@ -121,6 +121,12 @@ func parsePets(s string) *petBag {
 			return &petBag{Battle: -1, Ride: -1}
 		}
 	}
+	// H5 改（同旧服）：玛蕾菲雅（718 / 401）的等级上限直接放开到 79，不用带去看风景逐段抬上限；存档里已存的 limit 也一并覆盖。
+	for _, p := range b.Pets {
+		if p != nil && (p.TempNo == transPetRebel || p.TempNo == transPetRebl2) {
+			p.LimitLevel = 79
+		}
+	}
 	if b.Battle < 0 || b.Battle >= PetSlots || b.Pets[b.Battle] == nil {
 		b.Battle = -1
 	}

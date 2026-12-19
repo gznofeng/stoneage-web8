@@ -924,6 +924,15 @@ type MallBuy struct {
 
 func (*MallBuy) MsgType() string { return "MallBuy" }
 
+type AttrReset struct {
+	Earth int `json:"earth,omitempty"`
+	Water int `json:"water,omitempty"`
+	Fire  int `json:"fire,omitempty"`
+	Wind  int `json:"wind,omitempty"`
+}
+
+func (*AttrReset) MsgType() string { return "AttrReset" }
+
 type AssistPlanResult struct {
 	Parts    []string     `json:"parts,omitempty"`
 	Preview  AssistScript `json:"preview"`
@@ -1334,6 +1343,7 @@ type Status struct {
 	Tgh                   int                     `json:"tgh,omitempty"`
 	Dex                   int                     `json:"dex,omitempty"`
 	Attrs                 []int                   `json:"attrs,omitempty"`
+	BaseAttrs             []int                   `json:"baseAttrs,omitempty"`
 	Hometown              int                     `json:"hometown,omitempty"`
 	Trans                 int                     `json:"trans,omitempty"`
 	NameColor             int                     `json:"nameColor,omitempty"`
@@ -1713,6 +1723,8 @@ func DecodeClient(data []byte) (Message, error) {
 		m = &WarpPanel{}
 	case "MallBuy":
 		m = &MallBuy{}
+	case "AttrReset":
+		m = &AttrReset{}
 	default:
 		return nil, fmt.Errorf("未知消息类型 %q", head.T)
 	}

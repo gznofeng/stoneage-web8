@@ -19,7 +19,7 @@ func TestPetTransOffer(t *testing.T) {
 			mm := enemyPet(t, w, 1479, 79, c.ID)
 			target := enemyPet(t, w, petEnemy(t, g, 2).ID, 100, c.ID)
 			exChar(w, id, func(p *entity) {
-				p.char.Level = 80
+				p.char.Level = 120
 				for _, ev := range []int{4, 69, 70} {
 					p.setEventDone(ev)
 				}

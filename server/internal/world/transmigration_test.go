@@ -9,12 +9,20 @@ import (
 	"sa/server/internal/proto"
 )
 
-// transNPC 是漆黑的洞窟地下 20 楼（32021）的精灵王。
+// transNPC 是漆黑的洞窟地下 20 楼（32021）的精灵王。8.0 渔村（2000）也有同一个 arg 的精灵王，这里按楼层精确找，避开 findNPC 的 map 遍历顺序。
 func transNPC(t *testing.T, w *World) *entity {
 	t.Helper()
-	n := findNPC(t, w, "Transmigration", "giiru/event/sikkoku/ten.arg")
-	if n.floor != 32021 || n.x != 31 || n.y != 28 {
-		t.Fatalf("精灵王应在 32021 (31,28)：%d (%d,%d)", n.floor, n.x, n.y)
+	var n *entity
+	w.Do(func() {
+		for _, e := range w.floors[32021] {
+			if e.npc != nil && e.npc.Function == "Transmigration" {
+				n = e
+				return
+			}
+		}
+	})
+	if n == nil || n.floor != 32021 || n.x != 31 || n.y != 28 {
+		t.Fatalf("精灵王应在 32021 (31,28)：%+v", n)
 	}
 	return n
 }
@@ -190,7 +198,7 @@ func TestTransmigrationRefuse(t *testing.T) {
 	guardian := enemyPet(t, w, 1373, 50, c.ID)
 	w.Do(func() {
 		p := w.players[id]
-		p.char.Level, p.char.Points = 80, 3
+		p.char.Level, p.char.Points = 120, 3
 		for _, ev := range []int{39, 40, 42, 46} {
 			p.setEventDone(ev)
 		}
@@ -216,7 +224,7 @@ func TestTransmigrationRefuse(t *testing.T) {
 		if p.pets.Pets[0] != guardian || w.countItem(p, transShard) != 1 || !p.eventDone(39) || p.eventDone(48) {
 			t.Error("refusal or cancellation consumed assets or changed events")
 		}
-		if c := p.char; c.Trans != 0 || c.Level != 80 {
+		if c := p.char; c.Trans != 0 || c.Level != 120 {
 			t.Errorf("取消了不应转生：%d 转 %d 级", c.Trans, c.Level)
 		}
 	})
@@ -240,7 +248,7 @@ func TestPetTransmigration(t *testing.T) {
 	slot := -1
 	w.Do(func() {
 		p := w.players[id]
-		p.char.Level = 80
+		p.char.Level = 120
 		for _, ev := range []int{4, 69, 70} {
 			p.setEventDone(ev)
 		}
@@ -374,7 +382,7 @@ func TestTransQuestHints(t *testing.T) {
 	}
 	w.Do(func() {
 		p := w.players[id]
-		p.char.Level = 80
+		p.char.Level = 120
 		p.setEventDone(39)
 		p.setEventDone(40)
 	})
@@ -429,7 +437,7 @@ func TestMarefiaRewardOwnership(t *testing.T) {
 		for _, box := range []bool{false, true} {
 			w.Do(func() {
 				p := w.players[id]
-				p.char.Level = 80
+				p.char.Level = 120
 				for _, flag := range []int{4, 69, 70} {
 					p.setEventDone(flag)
 				}
@@ -525,29 +533,19 @@ func TestTransmigrationSixthShards(t *testing.T) {
 	elder.Trans = 2
 	w.Do(func() {
 		p := w.players[id]
-		p.char.Trans, p.char.Level = 5, 100
+		p.char.Trans, p.char.Level = 5, 120
 		for _, events := range [][]int{transNeedEvents, transSixEvents} {
 			for _, ev := range events {
 				p.setEventDone(ev)
 			}
 		}
 		w.addPet(p, elder)
-		for i := 0; i < 14; i++ {
+		// 旧服 H5：第 6 转只看等级，碎片不是门槛；转生时身上碎片照原版全部收走，仓库里的不动。
+		for i := 0; i < 15; i++ {
 			p.inv[data.EquipSlots+i] = w.newItem(g.Items[transShard])
 		}
 		p.char.Pool = poolString([]*Item{w.newItem(g.Items[transShard])})
 		p.char.Items, p.char.Pets = p.inv.String(), p.pets.String()
-	})
-	cl.take()
-	w.Talk(id, n.id)
-	w.Do(func() {
-		p := w.players[id]
-		if p.window == nil || p.window.seq != seqTransStart || p.window.buttons != BtnOK ||
-			w.countItem(p, transShard) != 14 || p.pets.Pets[0] != elder || p.char.Trans != 5 {
-			t.Error("warehouse shard counted or refusal changed assets")
-		}
-		p.inv[49] = w.newItem(g.Items[transShard])
-		w.itemsChanged(p)
 	})
 	cl.take()
 	w.Talk(id, n.id)

@@ -86,6 +86,10 @@ func (w *World) useItem2(e *entity, slot int, def *data.ItemDef, pet *Pet) {
 		w.frogPetBox(e, slot, def)
 	case "ITEM_NewbieGiftBox":
 		w.newbieGiftBox(e, slot)
+	case "ITEM_usePetBox": // 额外新功能（MM宝箱）：用掉后得到一只敌人等级范围内的宠物（argument: 敌人编号）
+		w.petBox(e, slot, def)
+	case "ITEM_PointReset": // 额外新功能（洗点石）：等级不清零，已分配的四项点数全部收回重新加
+		w.pointReset(e, slot)
 	case "ITEM_useRenameItem":
 		w.renameList(e, slot, 0) // 先不用掉，改名成功才扣次数
 	case "ITEM_WaterWordStatus":
@@ -338,6 +342,65 @@ func (w *World) frogPetBox(e *entity, slot int, def *data.ItemDef) {
 	w.itemsChanged(e)
 	w.petsChanged(e)
 	w.sysMsg(e, msg, colorYellow)
+}
+
+
+// petBox 是 ITEM_usePetBox（额外新功能，MM宝箱）：argument 是敌人编号，用掉后得到一只
+// 该敌人等级范围内的宠物（宠物栏满了不用掉）。开出来的宠物是最极品的三维成长：ALLOCPOINT 照
+// ENEMY_createEnemy 的满随机（每项 +2、再全给 +10），档次拉到最高档 5（petLevelUp 的 5.5..6.0 倍率）。
+// 宝箱照 ITEM_useMaxRedSocksNew 的整叠先扣。
+func (w *World) petBox(e *entity, slot int, def *data.ItemDef) {
+	en := w.game.Battle.Enemies[data.Atoi(strings.Split(def.Argument, "|")[0])]
+	if en == nil || w.game.Battle.Temps[en.TempNo] == nil {
+		w.sysMsg(e, "宝箱坏了，什么也没有。", colorWhite)
+		return
+	}
+	pet := w.petFromEnemy(en)
+	pet.Owner = e.char.ID // 宝箱开出来的 MM 要记到开箱人名下：宠物转生查 Owner（transTalk 的"并不是你的啊"）
+	pet.LimitLevel = 79 // 同原私服：MM 宝箱开出的 1 级 MM 上限直接 79，不用带去看风景逐段抬上限
+	// 最极品：ALLOCPOINT 照满随机的上限重算（原版每项 ±2、再随机 +10；这里全取 +2、10 点按 3/3/2/2 分），
+	// 初始三维按同样的满配 grow 重算，档次最高档 5（petLevelUp 用 5.5..6.0 倍率）
+	base := w.game.Battle.Temps[en.TempNo].Base
+	grow := float64(en.LvMin-1)*float64(w.game.Battle.Temps[en.TempNo].LvUpPoint) + float64(w.game.Battle.Temps[en.TempNo].InitNum)
+	for i, add := range []int{3, 3, 2, 2} {
+		pet.Alloc[i] = base[i] + 2 + add
+	}
+	pet.Vital, pet.Str, pet.Tgh, pet.Dex = int(grow*float64(pet.Alloc[0])), int(grow*float64(pet.Alloc[1])), int(grow*float64(pet.Alloc[2])), int(grow*float64(pet.Alloc[3]))
+	pet.Born = &[4]int{pet.Vital, pet.Str, pet.Tgh, pet.Dex}
+	pet.Rank = 5
+	pet.HP = w.petMaxHP(pet)
+	if w.addPet(e, pet) < 0 {
+		w.sysMsg(e, "宠物栏的空位不够！", colorYellow)
+		return
+	}
+	w.useUp(e, slot)
+	w.petsChanged(e)
+	w.itemsChanged(e) // 宝箱已用掉：道具栏要发给客户端并存档（漏了的话客户端还看到箱子）
+	w.sysMsg(e, fmt.Sprintf("从宝箱里跳出了一只%s（Lv%d，极品成长）！", pet.Name, pet.Level), colorYellow)
+}
+
+
+// pointReset 是洗点石（ITEM_PointReset，额外新功能）：等级与转生不变，把已分配到体力 / 腕力 / 耐力 / 敏捷的
+// 点数全部收回（加回 c.Points），玩家重新加。转生的基础值也一并收回（转生次数多的收回得多），HP 记 -1 按
+// 新点数重算。战斗 / 交易中不用掉。
+func (w *World) pointReset(e *entity, slot int) {
+	if e.fight != nil {
+		w.sysMsg(e, "战斗中不能使用。", colorYellow)
+		return
+	}
+	if e.trade != nil || e.stall != nil || e.buying != nil {
+		w.sysMsg(e, "交易中不能使用。", colorYellow)
+		return
+	}
+	c := &e.char
+	total := c.Vital + c.Str + c.Tgh + c.Dex
+	c.Points += total
+	c.Vital, c.Str, c.Tgh, c.Dex = 0, 0, 0, 0
+	c.HP = -1 // 满血并按新点数重算（与转生 / 五转石头一致）
+	w.sysMsg(e, fmt.Sprintf("洗点成功！收回%d点可分配点数，等级与转生次数不变，请重新加点。", total), colorYellow)
+	w.useUp(e, slot)
+	w.sendStatus(e)
+	w.itemsChanged(e)
 }
 
 // newbieGiftBoxContents 是新手套装礼包（ITEM_NewbieGiftBox）开出的道具：新手套装七件

@@ -12,5 +12,5 @@ sell_msg:卖东西,卖,sell,uru
 other_msg:福利商店
 stone_msg:
 hint_msg:福利商店，东西免费拿。
-ItemList:32813,32815,32807
+ItemList:32813,32815,32807,32804,32814
 LimitItemNo:32815

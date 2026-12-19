@@ -179,7 +179,7 @@ export class WarpWindow {
   /** 转生页：打四灵石的四大洞窟一楼（右边标注适合级别） */
   private oreFrame(x: number, y: number) {
     const ui = this.host.ui;
-    ui.text(x + 28, y + 76, "宠物转生素材：四大灵石（带专属灵项链遇灵兽）。", FONT.GRAY);
+    ui.text(x + 28, y + 76, "宠物转生素材：四大灵石（直接掉落灵项链与灵石）。", FONT.GRAY);
     let ly = y + 102;
     for (const [key, name, lv] of SPIRIT_LINKS) {
       if (ui.text(x + 40, ly, `· ${name}`, FONT.WHITE, `warp-${key}`)) this.go(key, name);

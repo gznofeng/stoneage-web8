@@ -14,6 +14,9 @@ const (
 	professionHunter
 )
 
+// 就职职业要求人物至少 5 转（与人物/宠物转生的 H5 设定一致）。
+const professionMinTrans = 5
+
 var professionNames = [...]string{"", "白狼勇士", "闇灵法师", "追猎者"}
 
 // Check before issuing the NPC's starter equipment so a refused hire is retryable.
@@ -24,6 +27,8 @@ func professionChangeError(p *entity, class int) string {
 		return "这个职业不存在。"
 	case c.Profession != professionNone && class != professionNone:
 		return "你已经有职业了！"
+	case class != professionNone && c.Trans < professionMinTrans:
+		return fmt.Sprintf("必须人物%d转以上才能就职！", professionMinTrans)
 	case c.Points > 0:
 		return "请将能力点数加完！"
 	case class != professionNone && c.Vital+c.Str+c.Tgh+c.Dex < 20:

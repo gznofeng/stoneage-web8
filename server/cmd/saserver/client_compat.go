@@ -24,7 +24,7 @@ var clientNecklace []byte
 //go:embed client_compat/lazy_assets.js
 var lazyAssets []byte
 
-var clientModuleURL = regexp.MustCompile(`(main\.js|assets\.js|renderer\.js|pets\.js|petshop\.js|family\.js|items\.js|menus\.js|field\.js|fieldpanel\.js|field-upstream\.js|profession_battle\.js|battle\.js|aismart\.js|aisetting\.js|assist\.js|assist_help\.js|assist\.css|battle_recovery\.js)(\?v=[A-Za-z0-9]+)?(["'])`)
+var clientModuleURL = regexp.MustCompile(`(main\.js|assets\.js|renderer\.js|pets\.js|petshop\.js|family\.js|items\.js|menus\.js|field\.js|fieldpanel\.js|field-upstream\.js|profession_battle\.js|battle\.js|aismart\.js|aisetting\.js|assist\.js|assist_help\.js|assist\.css|battle_recovery\.js|gem\.js|ui\.js|audio\.js|proto\.gen\.js|capture\.js|joint\.js|album\.js)(\?v=[A-Za-z0-9]+)?(["'])`)
 
 // Keep the shipped client assets intact and serve the field compatibility changes from the server.
 func clientFieldCompatibility(files http.Handler, client fs.FS) http.Handler {

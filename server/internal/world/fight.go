@@ -1532,9 +1532,16 @@ func (w *World) giveDrops(e *entity, got []int, area *data.EncountArea) []string
 			skippedOrdinary = true
 			continue
 		}
+		if 19672 <= id && id <= 19687 { // 变异灵项链（合成的失败品）：不是极品 19629..19632，直接帮玩家丢掉
+			w.itemMsg(e, fmt.Sprintf("掉落的%s品质太差，被你丢掉了。", def.Name))
+			continue
+		}
 		if w.freeBagSlots(e) == 0 || w.addItem(e.inv, w.newItem(def)) < 0 {
 			w.itemMsg(e, "道具栏已满，"+def.Name+"没能拿到。")
 			continue
+		}
+		if id >= 19629 && id <= 19632 { // 极品灵项链
+			w.itemMsg(e, fmt.Sprintf("获得了极品%s！", def.Name))
 		}
 		w.arrivalDrop(e, area, id)
 		if area != nil && e.aiActor != nil && (personalMaterial(id) || fishingRation(id)) && !observed[id] {
@@ -1579,7 +1586,7 @@ func (w *World) statusOf(e *entity) *proto.Status {
 	return &proto.Status{Name: c.Name, Face: c.Face, Level: c.Level, Exp: c.Exp, NextExp: next,
 		HP: hp, MaxHp: s.MaxHP, Mp: min(c.MP, s.MaxMP), MaxMp: s.MaxMP, Atk: s.Atk, Def: s.Def, Agi: s.Quick,
 		Charm: s.Charm, DP: c.DP, Vital: c.Vital, Str: c.Str, Tgh: c.Tgh, Dex: c.Dex,
-		Attrs: s.Attr[:], Hometown: c.Hometown, Trans: c.Trans, NameColor: transNameColor(c.Trans),
+		Attrs: s.Attr[:], BaseAttrs: []int{c.Earth, c.Water, c.Fire, c.Wind}, Hometown: c.Hometown, Trans: c.Trans, NameColor: transNameColor(c.Trans),
 		Points: c.Points, Detail: w.charDetail(e, s), MaterialExp: materialSnapshot(e), ProfessionFieldSkills: w.professionFieldOptions(e), ProfessionSkills: w.professionBattleOptions(e)}
 }
 

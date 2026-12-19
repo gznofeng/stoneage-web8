@@ -33,6 +33,7 @@ const CG = {
   STATUS_WND: 26073, STATUS_LV_UP_POINT: 26075, STATUS_UP_BTN: 26076, // directdraw.cpp SetAnimTbl 的 8 位图分支（_NEW_CHARDATA_ 的 55266 不在这套资源里）
   TASK_BAR_BACK: 26012, TASK_BAR_MAP: 26150, TASK_BAR_STATUS: 26152, TASK_BAR_PET: 26154, TASK_BAR_ITEM: 26156,
   TASK_BAR_MAIL: 26158, TASK_BAR_ALBUM: 26160, TASK_BAR_SYSTEM: 26162,
+  ATTR_PREV_BTN: 26180, ATTR_PREV_BTN_DOWN: 26181, ATTR_NEXT_BTN: 26182, ATTR_NEXT_BTN_DOWN: 26183, // 建角画面的属性 ± 按钮（MakeEditScreen 同款）
 };
 
 export { FONT_PAL };
@@ -99,6 +100,7 @@ export interface MenuHost {
   chat(text: string, color: string): void;   // 原版 StockChatBufferLine
   returnHome(): void;                         // 回记录点
   statUp(stat: number): void;                 // 分配升级点数（0 体力、1 腕力、2 耐力、3 敏捷）
+  attrReset(earth: number, water: number, fire: number, wind: number): void; // 重置属性（AttrReset，服务端校验相克规则）
   itemMove(from: number, to: number): void;
   itemUse(slot: number, target: number): void;
   magicUse(slot: number, target: number): void; // 地图上用咒术（lssproto_MU_send）
@@ -390,6 +392,7 @@ export class Menus {
   private statusPage = 0; // statusWndNo：0 状态、1 队伍
   private materialPage = 0;
   private statusDetail = true; // 状态窗口旁边的详细资料开着
+  private attrEdit: number[] | null = null; // 属性重置的编辑值（null 没在编辑；4 项 0..10）
   private statusWindow() {
     if (this.statusPage === 1) { this.statusPartyWindow(); return; }
     const ui = this.ui, st = this.host.status;
@@ -405,6 +408,12 @@ export class Menus {
     ui.text(x + 170, y - 2, num(st.dp, 8), FONT.WHITE);
     y += 21;
     if (st.trans >= 1 && st.trans <= 5) ui.text(x + 190, y + 2, `转生${TRANS_STR[st.trans]}`, FONT.AQUA);
+    // 称号栏（原版画称号，这套客户端称号没数据）：放「重置属性」的文字钮，居中同名字
+    if (ui.text(x - 6 + Math.max(0, (16 * 7 - measure("重置属性")) / 2), y, "重置属性", FONT.AQUA, "st-attr-reset")) {
+      this.attrEdit = [...st.baseAttrs];
+      this.host.uiSe(202);
+    }
+    if (ui.hovered("st-attr-reset")) ui.bottomLine = "免费重新分配自己的地水火风 10 点（不改装备加成）。";
     y += 19; // _CHARTITLE_STR_：称号栏占 19
     ui.text(x + 50, y, num(st.level, 3), FONT.WHITE); y += 21;
     ui.text(x + 48, y, num(st.exp, 8), FONT.WHITE); y += 21;
@@ -423,7 +432,7 @@ export class Menus {
     // 详细资料（额外新功能，像宠物窗口的扩展资料）：标题右边的钮开关，开着时在状态窗口右边另开一个窗口
     if (ui.text(wx + 214, wy + 8, this.statusDetail ? "［详细▲］" : "［详细▼］", FONT.AQUA, "st-detail")) { this.statusDetail = !this.statusDetail; this.host.uiSe(this.statusDetail ? 202 : 203); }
     if (ui.hovered("st-detail")) ui.bottomLine = "在旁边列出攻防敏的来源、会心回避、属性、声望、魔法熟练度等详细资料。";
-    if (this.statusDetail && st.detail?.length) {
+    if (this.statusDetail && this.attrEdit === null && st.detail?.length) {
       const dx = wx + 276, dy = wy;
       const page = this.materialPage || 0;
       const th = page ? 6 : Math.ceil((st.detail.length * 21 + 50) / 48);
@@ -498,6 +507,54 @@ export class Menus {
       }
       y += 20;
     }
+    this.attrEditFrame(wx, wy);
+  }
+
+
+  /** 属性重置（额外新功能）：状态窗口称号栏的「重置属性」按钮进编辑模式；编辑时在状态窗口右边
+   * 另开一个编辑面板（和详细资料同一个位置，编辑中详细资料让位），不挤占状态窗口本身。
+   * （建角画面的同款交互：相克边有点时另一边不能加、点数用完从对面挪）。确认发 AttrReset
+   * （服务端照建角规则校验），取消直接退出。 */
+  private attrEditFrame(wx: number, wy: number) {
+    const ui = this.ui, st = this.host.status;
+    if (!st?.baseAttrs?.length) return;
+    const names = ["地", "水", "火", "风"];
+    const colors = [SYS.GREEN, SYS.AQUA, SYS.RED, SYS.YELLOW];
+    if (this.attrEdit === null) return; // 「重置属性」钮在状态窗口的称号栏（statusWindow 里画）
+    // 编辑模式：状态窗口右边另开编辑面板（与详细资料同位置、同宽度）
+    const edit = this.attrEdit;
+    const left = 10 - edit.reduce((a, b) => a + b, 0);
+    const px = wx + 276, py = wy, ph = 48 * 6; // 窗口尺寸 320×288：标题 + 四行 ±（与左边属性条逐行对齐）+ 确定/取消
+    ui.window(px, py, 5, 6, "st-attr-wnd");
+    this.rects.push([px, py, px + 320, py + ph]);
+    ui.text(px + 18, py + 16, "重置属性", FONT.YELLOW);
+    ui.text(px + 120, py + 16, `剩余 ${left} 点`, left > 0 ? FONT.GRAY : FONT.AQUA, "st-attr-left");
+    let ey = py + 179; // 四行与左边状态窗口的属性条（wy+174 起每行 20）逐行对齐
+    edit.forEach((v, i) => {
+      ui.text(px + 24, ey, names[i], colors[i]);
+      ui.text(px + 52, ey, String(v), FONT.WHITE);
+      // 相克（地-火、水-风）的一边有点时另一边不能加（原版规则）
+      const opp = i < 2 ? i + 2 : i - 2;
+      if (ui.button(CG.ATTR_PREV_BTN, px + 130, ey - 4, `ae${i}-`, CG.ATTR_PREV_BTN_DOWN) && v > 0) { edit[i]--; this.host.uiSe(203); }
+      const canUp = left > 0 && edit[opp] === 0;
+      if (ui.button(CG.ATTR_NEXT_BTN, px + 212, ey - 4, `ae${i}+`, CG.ATTR_NEXT_BTN_DOWN) && canUp) {
+        edit[i]++;
+        this.host.uiSe(202);
+      } else if (ui.clicked(`ae${i}+`) && !canUp && left === 0 && edit[opp] === 0) {
+        // 点数用完：从别的属性挪一点过来（原版行为）
+        const from = edit.findIndex((x, k) => k !== i && x > 0);
+        if (from >= 0) { edit[from]--; edit[i]++; this.host.uiSe(202); }
+      }
+      if (ui.hovered(`ae${i}-`) || ui.hovered(`ae${i}+`)) ui.bottomLine = `${names[i]}属性。${["与火相克", "与风相克", "与地相克", "与水相克"][i]}的属性不能同时选择。`;
+      ey += 20; // 属性条行距
+    });
+    if (left > 0) {
+      ui.text(px + 24, ey + 4, "分完 10 点才能确定。", FONT.GRAY);
+    } else if (ui.text(px + 24, ey + 4, "确 定", FONT.YELLOW, "ae-ok") && this.host.attrReset) {
+      this.host.attrReset(edit[0], edit[1], edit[2], edit[3]);
+      this.attrEdit = null;
+    }
+    if (ui.text(px + 110, ey + 4, "取 消", FONT.AQUA, "ae-cancel")) this.attrEdit = null;
   }
 
   // statusWndNo 1：队伍页（menu.cpp：MakeWindowDisp(4, 0, 256, 456) 配底图 CG_STATUS_WND_GROUP_WND，那张图不在这套资源里，自己画）：

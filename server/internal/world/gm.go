@@ -508,11 +508,24 @@ func (w *World) gmCommand(e *entity, text string) bool {
 		oldLevel := c.Level
 		c.Level = n
 		c.Exp = 0 // 经验按级累计，改成这一级的起点
+		if n > oldLevel {
+			// 和 gainExp 的普通升级一致：每升一级补升级点数、DP 和魅力；
+			// 原来这里直接设等级却漏了这些，设成 140 级后没有属性点可加。
+			levels := n - oldLevel
+			c.Points += levels * w.Rules.LevelUpPoints
+			for lv := oldLevel; lv < n; lv++ {
+				c.DP += (lv + 1) * 10
+			}
+			c.Charm = min(100, c.Charm+levels*CharmPerLevel)
+			if e.aiActor != nil && e.aiActor.resident != nil {
+				w.distributeResidentPoints(e, levels*w.Rules.LevelUpPoints, c.Level)
+			}
+		}
 		changed()
 		if n != oldLevel {
 			w.broadcastPlayerLevel(e)
 		}
-		reply("等级设为 %d", n)
+		reply("等级设为 %d，补发 %d 点属性点", n, max(0, n-oldLevel)*w.Rules.LevelUpPoints)
 	case "/exp":
 		n := num(1, 1, math.MaxInt32)
 		if bad {

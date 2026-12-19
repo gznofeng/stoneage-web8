@@ -643,6 +643,8 @@ func (s *session) handleWorld(m proto.Message) {
 		w.PickUp(id, m.Dir)
 	case *proto.StatUp:
 		w.StatUp(id, m.Stat)
+	case *proto.AttrReset:
+		w.AttrReset(id, m.Earth, m.Water, m.Fire, m.Wind)
 	case *proto.NpcWindowReply:
 		w.NpcWindowReply(id, m.ID, m.Seq, m.Button, m.Data)
 	case *proto.Logout:

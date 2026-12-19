@@ -31,6 +31,12 @@ func TestProfessionNPCJoinsAndLeaves(t *testing.T) {
 			w.Do(func() {
 				p := w.players[id]
 				p.char.Level, p.char.Vital, p.char.Str, p.char.Tgh, p.char.Dex = 80, 50, 70, 80, 57
+
+				p.char.Trans = professionMinTrans - 1
+				if reason := professionChangeError(p, tc.class); !strings.Contains(reason, "5转") {
+					t.Errorf("4 转人物应被拒绝就职：%q", reason)
+				}
+				p.char.Trans = professionMinTrans
 				p.char.Points = 0
 			})
 			// Each guild requires both ENDEV=4 and its own completed trial.
