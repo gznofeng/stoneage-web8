@@ -1,0 +1,83 @@
+// A quick battle that has received its result stays on its invisible battle
+// screen while the assist's quick combat log still replays the fight; it
+// finishes (result, auto-drop, BattleDone) on the first frame after the log
+// is done. Both the H5 build and the patched v0.2.3 client run this.
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+
+globalThis.fetch = () => Promise.reject(new Error("no network in the harness"));
+globalThis.document = { createElement: () => ({ getContext: () => ({ measureText: (t) => ({ width: String(t).length * 12 }), font: "" }) }) };
+globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+const battleURL = pathToFileURL(process.argv[2]);
+const { BattleScreen } = await import(battleURL);
+const { FieldAssist } = await import(new URL("./assist.js", battleURL));
+
+const noop = () => false;
+const stub = (base) => new Proxy(base, { get: (t, k) => (k in t ? t[k] : noop) });
+const fighter = (slot) => ({ slot, name: "f" + slot, sprite: 100000 + slot, level: 1, hp: 100, maxHp: 100, mp: 0, maxMp: 0,
+  rideName: "", rideLevel: 0, rideHp: 0, rideMaxHp: 0 });
+
+function quickScreen(finish, quickReplaying) {
+  const base = { quick: () => true, auto: () => true, root: "", ui: stub({ texts: [] }), finish, quickReplaying,
+    assets: stub({ anim: () => null, tile: () => undefined }), aiSettings: () => ({}), pets: () => null,
+    inventory: () => ({ items: [] }), aiMemory: () => stub({}) };
+  return new BattleScreen(stub(base), { mySlot: 0, watch: false, field: 0, speed: 100, fighters: [0, 10].map(fighter) });
+}
+
+for (const hooked of [true, false]) {
+  let replaying = true;
+  const finished = [];
+  const screen = quickScreen(end => finished.push(end), hooked ? () => replaying : undefined);
+  const end = { t: "BattleEnd", result: "win", exp: 10 };
+  screen.onEnd(end);
+  let now = 1000;
+  screen.quickFrame(now += 16);
+  if (!hooked) {
+    assert.deepEqual(finished, [end], "without a combat log the quick battle finishes at once");
+    continue;
+  }
+  for (let i = 0; i < 5; i++) screen.quickFrame(now += 16);
+  assert.equal(finished.length, 0, "the result waits while the quick combat log replays the fight");
+  replaying = false;
+  screen.quickFrame(now += 16);
+  assert.deepEqual(finished, [end], "the quick battle finishes once the log is done");
+}
+// Run the served finish callback with the actual log queue. Capture the
+// outgoing EO and chat writes without connecting to a game server.
+const main = readFileSync(new URL("./main.js", battleURL), "utf8");
+const callback = main.match(/finish: (\(end\) => \{[\s\S]*?\n        \}),\n      \}, m\);/);
+assert.ok(callback, "served battle finish callback");
+for (const combatLog of [true, false]) {
+  const events = [];
+  const assist = Object.assign(Object.create(FieldAssist.prototype), {
+    policy: { combatLog }, battleLog: {}, battleLogTitle: {}, battleRosters: {},
+    battleLogDetail: { set textContent(value) { events.push(value); } },
+    renderBattleRosters: noop, battleEnded: noop,
+  });
+  const finish = runInNewContext(callback[1], {
+    assist, quick: true, battle: null, m: {}, settings: { showExp: true },
+    selfStatus: null, loadAi: () => ({ meat: false }), pendingDuel: null,
+    app: { net: { send: msg => events.push(msg.t + ":" + msg.seq) } },
+    FONT: {}, chat: text => events.push(text),
+  });
+  for (const seq of [41, 42]) {
+    events.length = 0;
+    const screen = quickScreen(finish, () => assist.quickReplaying());
+    assist.combat = { pending: ["首击", "末击"].map(text => ({ action: { text }, turn: 1 })), next: 0 };
+    screen.onEnd({ t: "BattleEnd", result: "win", seq, exp: seq + 10 });
+    assist.tickBattleLog(1000);
+    screen.quickFrame(1016);
+    if (combatLog) {
+      assert.deepEqual(events, ["首击"], "no EO or experience with the last action queued");
+      assist.tickBattleLog(1200);
+      screen.quickFrame(1216);
+    }
+    assert.deepEqual(events, [
+      ...(combatLog ? ["首击", "末击"] : []),
+      "BattleDone:" + seq, "得到经验：[自己：" + (seq + 10) + "]",
+    ]);
+  }
+}
+console.log("quick battle end ok");

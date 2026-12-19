@@ -1,0 +1,156 @@
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"sa/server/internal/proto"
+)
+
+func TestClientPlaysJointComboTogether(t *testing.T) {
+	runServedBattleScript(t, "client_compat/battle_joint.mjs")
+}
+
+// runServedBattleScript runs a battle-screen harness against both client
+// entries, each served through the compatibility layer.
+func runServedBattleScript(t *testing.T, script string) {
+	t.Helper()
+	forEachClientEntry(t, func(t *testing.T, node, dir string) { runJointComboHarness(t, node, dir, script) })
+}
+
+// forEachClientEntry runs check on both client entries: the shipped v0.2.3
+// client named by STONEAGE_TEST_CLIENT ("shipped") and the H5 build of
+// client/src ("generated").
+func forEachClientEntry(t *testing.T, check func(t *testing.T, node, dir string)) {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node is needed for the client check")
+	}
+	if shipped := os.Getenv("STONEAGE_TEST_CLIENT"); shipped != "" {
+		t.Run("shipped", func(t *testing.T) { check(t, node, shipped) })
+	}
+	withGeneratedClient(t, node, check)
+}
+
+func withGeneratedClient(t *testing.T, node string, check func(t *testing.T, node, dir string)) {
+	t.Helper()
+	if err := exec.Command(node, "-e", `if (!require("node:module").stripTypeScriptTypes) process.exit(1)`).Run(); err != nil {
+		t.Skip("Node does not support the client build")
+	}
+	source := filepath.Join("..", "..", "..", "client")
+	if _, err := os.Stat(filepath.Join(source, "build.mjs")); os.IsNotExist(err) {
+		t.Skip("client source is not in this checkout")
+	}
+	dir := t.TempDir()
+	if err := os.CopyFS(filepath.Join(dir, "src"), os.DirFS(filepath.Join(source, "src"))); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"build.mjs", "index.html"} {
+		body, err := os.ReadFile(filepath.Join(source, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), body, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if output, err := exec.Command(node, filepath.Join(dir, "build.mjs")).CombinedOutput(); err != nil {
+		t.Fatalf("client build failed: %v\n%s", err, output)
+	}
+	t.Run("generated", func(t *testing.T) { check(t, node, dir) })
+}
+
+// runJointComboHarness serves the client through the compatibility layer,
+// writes the served modules next to the rest of its dist files and plays a
+// combo turn with the served battle screen.
+func runJointComboHarness(t *testing.T, node, dir, script string) {
+	t.Helper()
+	files := os.DirFS(dir)
+	handler := clientFieldCompatibility(http.FileServerFS(files), files)
+	served := t.TempDir()
+	if err := os.CopyFS(served, os.DirFS(filepath.Join(dir, "dist"))); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"main", "menus", "field", "fieldpanel", "battle", "aismart", "assist", "battle_recovery", "profession_battle"} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/dist/"+name+".js", nil))
+		if res.Code != http.StatusOK {
+			t.Fatalf("GET %s.js: status %d", name, res.Code)
+		}
+		if err := os.WriteFile(filepath.Join(served, name+".js"), res.Body.Bytes(), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command(node, script, filepath.Join(served, "battle.js"))
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%s: %v\n%s", script, err, output)
+	}
+}
+
+func TestJointComboPatchLeavesUnknownClientsAlone(t *testing.T) {
+	if patchJointCombo([]byte("export class BattleScreen {}")) != nil {
+		t.Fatal("a client without the native grouping must keep its own playback")
+	}
+}
+
+// The v0.2.3 compatibility patch must schedule a combo exactly like the H5
+// build: client_compat/joint.js is client/src/joint.ts without types, and the
+// patched jointSteps is the type-stripped method from client/src/battle.ts.
+func TestClientJointScriptMatchesSource(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("Node is needed for the client check")
+	}
+	source := filepath.Join("..", "..", "..", "client", "src")
+	if _, err := os.Stat(filepath.Join(source, "joint.ts")); os.IsNotExist(err) {
+		t.Skip("client source is not in this checkout")
+	}
+	strip := func(name string) string {
+		out, err := exec.Command(node, "--no-warnings", "-e",
+			`process.stdout.write(require("node:module").stripTypeScriptTypes(require("fs").readFileSync(process.argv[1], "utf8")))`,
+			filepath.Join(source, name)).Output()
+		if err != nil {
+			t.Skipf("Node cannot strip TypeScript: %v", err)
+		}
+		return string(out)
+	}
+	if got := strip("joint.ts"); got != string(clientJointJS) {
+		t.Fatal("client_compat/joint.js is out of date: regenerate it from client/src/joint.ts")
+	}
+	section := func(src string) string {
+		start := strings.Index(src, "合击（原版 ATT_SYNCHRONOUS）")
+		end := strings.Index(src, "/** 攻击（含连击、反击、守护）")
+		if start < 0 || end < start {
+			t.Fatal("jointSteps not found")
+		}
+		body := strings.Replace(src[start:end], "private jointSteps", "jointSteps", 1)
+		return regexp.MustCompile(`\s+`).ReplaceAllString(body, "")
+	}
+	anchors := "      let j = i;\n      while (j < ev.length - 1 && ev[j].combo && ev[j + 1].actor === ev[i].actor) j++;\n  /** 攻击（含连击、反击、守护）："
+	patched := patchJointCombo([]byte(anchors))
+	if patched == nil {
+		t.Fatal("the patch no longer applies to its own anchors")
+	}
+	if a, b := section(strip("battle.ts")), section(string(patched)); a != b {
+		t.Fatalf("patched jointSteps differs from client/src/battle.ts:\nsource:  %s\npatched: %s", a, b)
+	}
+}
+
+func TestClientNeedleRecoil(t *testing.T) {
+	msg, err := proto.Encode(&proto.BattleTurn{Turn: 1, Events: []proto.BattleEvent{{
+		Kind: "attack", Actor: 0, Target: 10, Guardian: -1, Result: "normal", Damage: 12, PetDamage: 16, HP: 88, RideHp: 34, ActorHp: 90,
+		Recoil: &proto.NeedleRecoil{Damage: 10, PetDamage: 4, Fall: true},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("NEEDLE_TURN", string(msg))
+	runServedBattleScript(t, "client_compat/battle_needle.mjs")
+}

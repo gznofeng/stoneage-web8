@@ -1,0 +1,25 @@
+NEWWARPMAN
+
+NOFREE
+FREE:LV>0
+WARP:0,0,0
+NomalMsg:想成为白狼勇士吗？我可以直接为你办理就职，跳过试炼。
+PartyMsg:请一个一个来嘿！！
+OVER
+
+TALKEVENT1
+FREE:LV>0&CLASS=0&reITEM>5
+PROFESSION:1
+AddItem:2038*1,2039*1,2040*1,2041*1,2042*1,2043*1
+FreeMsg:确定要就职为白狼勇士吗？\n将发放初始职业装备，需要身上留出 6 个道具格。
+OVER
+
+TALKEVENT2
+FREE:LV>0&CLASS=0
+FreeMsg:就职白狼勇士需要身上留出 6 个空位，请先清理道具栏再来。
+OVER
+
+TALKEVENT3
+FREE:LV>0&CLASS>0
+FreeMsg:你已经有职业了；若要更换职业，请先找旁边的退职办理员办理退职。
+OVER

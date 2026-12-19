@@ -1,0 +1,16 @@
+main_msg:欢迎光临福利商店，东西免费拿！
+buy_main:要什么呢？
+what_msg:要买几个？
+realy_msg:确定要买吗？（免费）
+itemfull_msg:道具栏满了，腾出空位再来吧。
+level_msg:等级不够，无法使用这个道具
+buy_rate:0
+sell_rate:0
+special_rate:0
+buy_msg:买,购买,谢谢,kau,buy,menu,谢谢了,买东西
+sell_msg:卖东西,卖,sell,uru
+other_msg:福利商店
+stone_msg:
+hint_msg:福利商店，东西免费拿。
+ItemList:32813,32815,32807
+LimitItemNo:32815

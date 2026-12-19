@@ -1,0 +1,25 @@
+NEWWARPMAN
+
+NOFREE
+FREE:LV>0
+WARP:0,0,0
+NomalMsg:想成为闇灵法师吗？我可以直接为你办理就职，跳过试炼。
+PartyMsg:请一个一个来嘿！！
+OVER
+
+TALKEVENT1
+FREE:LV>0&CLASS=0&reITEM>4
+PROFESSION:2
+AddItem:2028*1,2029*1,2030*1,2031*1,2032*1
+FreeMsg:确定要就职为闇灵法师吗？\n将发放初始职业装备，需要身上留出 5 个道具格。
+OVER
+
+TALKEVENT2
+FREE:LV>0&CLASS=0
+FreeMsg:就职闇灵法师需要身上留出 5 个空位，请先清理道具栏再来。
+OVER
+
+TALKEVENT3
+FREE:LV>0&CLASS>0
+FreeMsg:你已经有职业了；若要更换职业，请先找旁边的退职办理员办理退职。
+OVER

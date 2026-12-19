@@ -1,0 +1,21 @@
+#### 研究所退职办理员 ####
+
+NomalMainMsg:想换职业吗？我可以帮你办理退职。
+
+#### 已就职 ####
+EventNo:-1
+TYPE:ACCEPT
+EVENT:CLASS>0
+AcceptMsg1:你目前已经就职了。
+AcceptMsg2:如果对现在的职业不满意，我可以帮你办理退职。
+AcceptMsg3:退职后职业等级与已学技能都会清空，重新就职需要重新开始。\n\n确定要退职吗？
+ThanksMsg:已受理，你的职业已解除。
+PROFESSION:0
+EventEnd
+
+#### 未就职 ####
+EventNo:-1
+TYPE:MESSAGE
+EVENT:LV>0
+NomalWindowMsg:你目前没有职业，不需要办理退职。
+EventEnd

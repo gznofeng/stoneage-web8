@@ -1,0 +1,6 @@
+NPCTEMPLATE
+# 8.0 的 npc.go 未内置 npcgen_npcenemy 名字，用模板补上映射到 NPCEnemy
+{
+templatename=npcgen_npcenemy
+functionset=NPCEnemy
+}
