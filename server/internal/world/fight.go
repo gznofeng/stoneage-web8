@@ -341,10 +341,11 @@ func (w *World) joinEncounter(room *battleRoom, m *entity, slot int, departing b
 			}
 		}
 	}
-	// 战斗开始前自动把人物 MP 回满（额外新功能）：连击等职业技能吃 MP，第一回合就能放
-	if _, maxMP := w.maxHPMP(m); m.char.MP < maxMP {
-		m.char.MP = maxMP
-		w.sendStatus(m)
+	// 进入战斗前自动补满人物气力（MP）：真人角色每场开战前把 MP 补到上限。
+	if m.aiActor == nil {
+		if _, maxMP := w.maxHPMP(m); m.char.MP < maxMP {
+			m.char.MP = maxMP
+		}
 	}
 	p := w.playerFighter(m, slot)
 	b.Add(p)
