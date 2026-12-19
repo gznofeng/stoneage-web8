@@ -410,6 +410,20 @@ type PetResult struct {
 	Level   int    `json:"level,omitempty"`
 }
 
+type ProfessionTreeSkill struct {
+	ID          int    `json:"id,omitempty"`
+	Name        string `json:"name,omitempty"`
+	Desc        string `json:"desc,omitempty"`
+	Tier        int    `json:"tier,omitempty"`
+	Learned     bool   `json:"learned,omitempty"`
+	Proficiency int    `json:"proficiency,omitempty"`
+	Level       int    `json:"level,omitempty"`
+	Prereq      string `json:"prereq,omitempty"`
+	CanLearn    bool   `json:"canLearn,omitempty"`
+	Reason      string `json:"reason,omitempty"`
+	Price       int    `json:"price,omitempty"`
+}
+
 type AssistConfig struct {
 	RegularEncounters bool   `json:"regularEncounters,omitempty"`
 	Hunt              string `json:"hunt,omitempty"`
@@ -937,6 +951,17 @@ type AttrReset struct {
 }
 
 func (*AttrReset) MsgType() string { return "AttrReset" }
+
+type ProfessionTreeReq struct {
+}
+
+func (*ProfessionTreeReq) MsgType() string { return "ProfessionTreeReq" }
+
+type ProfessionLearn struct {
+	Skill int `json:"skill,omitempty"`
+}
+
+func (*ProfessionLearn) MsgType() string { return "ProfessionLearn" }
 
 type AssistPlanResult struct {
 	Parts    []string     `json:"parts,omitempty"`
@@ -1575,6 +1600,21 @@ type PointInfo struct {
 
 func (*PointInfo) MsgType() string { return "PointInfo" }
 
+type ProfessionTree struct {
+	Profession     int                   `json:"profession,omitempty"`
+	ProfessionName string                `json:"professionName,omitempty"`
+	Level          int                   `json:"level,omitempty"`
+	Points         int                   `json:"points,omitempty"`
+	Total          int                   `json:"total,omitempty"`
+	NextNeed       int                   `json:"nextNeed,omitempty"`
+	MaxSkills      int                   `json:"maxSkills,omitempty"`
+	Learned        int                   `json:"learned,omitempty"`
+	Message        string                `json:"message,omitempty"`
+	Skills         []ProfessionTreeSkill `json:"skills,omitempty"`
+}
+
+func (*ProfessionTree) MsgType() string { return "ProfessionTree" }
+
 // Message 是所有消息共有的接口。
 type Message interface{ MsgType() string }
 
@@ -1732,6 +1772,10 @@ func DecodeClient(data []byte) (Message, error) {
 		m = &OpenDepot{}
 	case "AttrReset":
 		m = &AttrReset{}
+	case "ProfessionTreeReq":
+		m = &ProfessionTreeReq{}
+	case "ProfessionLearn":
+		m = &ProfessionLearn{}
 	default:
 		return nil, fmt.Errorf("未知消息类型 %q", head.T)
 	}

@@ -647,6 +647,10 @@ func (s *session) handleWorld(m proto.Message) {
 		w.StatUp(id, m.Stat)
 	case *proto.AttrReset:
 		w.AttrReset(id, m.Earth, m.Water, m.Fire, m.Wind)
+	case *proto.ProfessionTreeReq:
+		w.ProfessionTree(id)
+	case *proto.ProfessionLearn:
+		w.ProfessionLearn(id, m.Skill)
 	case *proto.NpcWindowReply:
 		w.NpcWindowReply(id, m.ID, m.Seq, m.Button, m.Data)
 	case *proto.Logout:

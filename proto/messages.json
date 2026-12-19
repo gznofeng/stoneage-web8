@@ -56,7 +56,8 @@
     "GmEntry": [["id", "int"], ["name", "string"], ["info", "string"], ["image", "int"]],
     "QuestEntry": [["id", "int"], ["name", "string"], ["state", "string"], ["hint", "string"]],
     "AddressEntry": [["slot", "int"], ["used", "bool"], ["name", "string"], ["level", "int"], ["dp", "int"], ["online", "int"], ["face", "int"], ["trans", "int"]],
-    "PetResult": [["slot", "int"], ["name", "string"], ["exp", "int"], ["levelUp", "int"], ["level", "int"]]
+    "PetResult": [["slot", "int"], ["name", "string"], ["exp", "int"], ["levelUp", "int"], ["level", "int"]],
+    "ProfessionTreeSkill": [["id", "int"], ["name", "string"], ["desc", "string"], ["tier", "int"], ["learned", "bool"], ["proficiency", "int"], ["level", "int"], ["prereq", "string"], ["canLearn", "bool"], ["reason", "string"], ["price", "int"]]
   },
   "c2s": {
     "AssistConfig": [["regularEncounters", "bool"], ["hunt", "string"], ["healHP", "int"], ["petHP", "int"], ["keepMP", "int"], ["medicine", "bool"], ["spirits", "bool"], ["waterBreath", "bool"], ["pauseEncounterHP", "int"], ["resumeEncounterHP", "int"],
@@ -133,7 +134,9 @@
     "WarpPanel": [["target", "string"]],
     "MallBuy": [["item", "int"], ["count", "int"]],
     "OpenDepot": [],
-    "AttrReset": [["earth", "int"], ["water", "int"], ["fire", "int"], ["wind", "int"]]
+    "AttrReset": [["earth", "int"], ["water", "int"], ["fire", "int"], ["wind", "int"]],
+    "ProfessionTreeReq": [],
+    "ProfessionLearn": [["skill", "int"]]
   },
   "s2c": {
     "AssistPlanResult": [["parts", "string[]"], ["preview", "AssistScript"], ["gap", "string"], ["started", "bool"], ["checkSeq", "int"]],
@@ -217,6 +220,7 @@
     "Pets": [["battle", "int"], ["ride", "int"], ["pets", "PetInfo[]"]],
     "Inventory": [["gold", "int"], ["items", "InvItem[]"], ["dropCounts", "int[]?"]],
     "StepMs": [["step", "int"]],
-    "PointInfo": [["points", "int"]]
+    "PointInfo": [["points", "int"]],
+    "ProfessionTree": [["profession", "int"], ["professionName", "string"], ["level", "int"], ["points", "int"], ["total", "int"], ["nextNeed", "int"], ["maxSkills", "int"], ["learned", "int"], ["message", "string"], ["skills", "ProfessionTreeSkill[]"]]
   }
 }

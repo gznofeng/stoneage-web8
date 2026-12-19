@@ -10,6 +10,7 @@ import { LineScreen, CharSelectScreen, LoginScreen, type App, type Screen, CG } 
 import { FONT, FONT_FAMILY, FONT_SIZE, InputBox, Mouse, Ui, drawOverlay, fitOverlay, fitView, measure, nameColorOf } from "./ui.ts";
 import { FONT_PAL, Menus, saveSettings, settings } from "./menus.ts";
 import { gem, GEM_POS, AUTO_POS, CHAT_POS, FEATHER_POS, MENU_POS } from "./gem.ts";
+import { ProfessionTree } from "./professiontree.ts";
 import { ACTION_KEYS } from "./actions.ts";
 import { ETC, FieldPanel } from "./fieldpanel.ts";
 import { BattleScreen } from "./battle.ts";
@@ -301,6 +302,7 @@ const app: App = {
     c.on("FamilyMsg", (m) => familyWnd()?.onMsg(m.text));
     c.on("FamilyStatus", (m) => { familyStatus = m; const w = familyWnd(); if (w) w.status = m; });
     c.on("Status", (m) => { selfStatus = m; });
+    c.on("ProfessionTree", (m) => professionTree.set(m));
     c.on("Inventory", (m) => { inventory = m; if (screen instanceof FieldScreen) screen.setInventory(m); });
     c.on("Pets", (m) => { noteEggs(m.pets ?? [], performance.now()); pets = m; if (screen instanceof FieldScreen) screen.setPets(m); });
     c.on("PointInfo", (m) => { points = m.points; });
@@ -1018,6 +1020,11 @@ class FieldScreen implements Screen {
 
 let screen: Screen = { frame() {} };
 let lastTell = ""; // 上次密语我的人（Ctrl+R 回话）
+// 右上角「职业技能树」按钮 + 技能书面板（DOM）。只在野外画面显示（有角色、不在横版战斗画面）。
+const professionTree = new ProfessionTree({
+  send: (m) => app.net?.send(m as any),
+  visible: () => !!field?.self && !!selfStatus && screen instanceof FieldScreen && !battle,
+});
 let frames = 0, fps = 0, fpsAt = performance.now(), workMs = 0;
 let closePendingAt = 0;       // 窗口数减少的时刻（关窗口的声音等 CLOSE_SE_DELAY 再放）
 const CLOSE_SE_DELAY = 250;
@@ -1060,6 +1067,7 @@ function frame(now: number) {
   InputBox.layoutAll();
   keyPressed.clear();
   assets.tick();
+  professionTree.frame();
   frames++;
   workMs = workMs * 0.95 + (performance.now() - workAt) * 0.05; // 每帧 JS 的耗时（平滑）：显示器或浏览器限了帧率时，看它才知道还有多少余裕
   if (now - fpsAt >= 1000) { fps = frames; frames = 0; fpsAt = now; }
@@ -1111,6 +1119,7 @@ function drawLoading(text: string, p: number) {
   app.go(new LoginScreen(app));
   requestAnimationFrame(frame);
   gem.init(assets); // 右下角的自动遇敌 / 自动战斗 / 聊天记录 / 羽毛传送 / 商城图标
+  professionTree.mount(canvas.parentElement as HTMLElement); // 右上角职业技能树按钮（放在辅助按钮栏里）
   // 原版鼠标光标（CG_MOUSE_CURSOR，原版画在鼠标点 +16,+16 处）。做成 CSS 光标由系统绘制，不随帧率卡顿
   const cur = await assets.imageCanvas(CG.MOUSE_CURSOR);
   if (cur) {

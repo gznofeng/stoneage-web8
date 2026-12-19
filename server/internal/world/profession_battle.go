@@ -219,16 +219,7 @@ func (w *World) growProfessionSkill(e *entity, learned []learnedProfessionSkill,
 	if record.Proficiency/1000 > old/1000 {
 		w.sysMsg(e, fmt.Sprintf("%s技能熟练度上升为%d级。", skill.Name, record.Proficiency/1000), colorYellow)
 	}
-	total := 0
-	for _, s := range learned {
-		switch s.ID {
-		case 63, 64, 65:
-			total += 5000
-		default:
-			total += s.Proficiency
-		}
-	}
-	if total >= e.char.ProfessionLevel*7000 {
+	if professionTotalProficiency(learned) >= e.char.ProfessionLevel*7000 {
 		e.char.ProfessionLevel++
 		e.char.ProfessionPoints++
 		w.sysMsg(e, fmt.Sprintf("职业等级上升为%d级，技能点数上升1点。", e.char.ProfessionLevel), colorYellow)

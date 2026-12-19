@@ -63,15 +63,7 @@ func (w *World) reportProfessionBattle(e *entity) {
 	if len(learned) == 0 {
 		return
 	}
-	total := 0
-	for _, s := range learned {
-		switch s.ID {
-		case 63, 64, 65:
-			total += 5000
-		default:
-			total += s.Proficiency
-		}
-	}
+	total := professionTotalProficiency(learned)
 	rows := 0
 	for _, s := range learned {
 		st := stats[s.ID]

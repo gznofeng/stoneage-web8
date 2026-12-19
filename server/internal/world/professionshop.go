@@ -141,7 +141,9 @@ func (w *World) learnProfessionSkill(p, n *entity, id int) {
 	w.saveProgress(p)
 }
 
-func (w *World) professionLearningRefusal(p, n *entity, skill data.ProfessionSkill, learned []learnedProfessionSkill, price int) string {
+// professionSkillRefusal 是学习职业技能的条件检查（教官学习与技能树加点共用）：
+// 职业、学习点数、是否已学、技能数量上限、前置技能与熟练度、石币。
+func (w *World) professionSkillRefusal(p *entity, skill data.ProfessionSkill, learned []learnedProfessionSkill, price int) string {
 	c := &p.char
 	switch {
 	case c.Profession == professionNone:
@@ -190,6 +192,14 @@ func (w *World) professionLearningRefusal(p, n *entity, skill data.ProfessionSki
 	if c.Gold < price {
 		return "石币不足。"
 	}
+	return ""
+}
+
+func (w *World) professionLearningRefusal(p, n *entity, skill data.ProfessionSkill, learned []learnedProfessionSkill, price int) string {
+	if reason := w.professionSkillRefusal(p, skill, learned, price); reason != "" {
+		return reason
+	}
+	c := &p.char
 	// The later teachers use "1,2,3,4,5"; the original atoi reads the leading 1.
 	if trans, ok := data.ArgField(n.npc.Arg, "trans"); ok && c.Trans < data.Atoi(trans) {
 		if msg, ok := data.ArgField(n.npc.Arg, "trans_msg"); ok {
