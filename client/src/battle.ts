@@ -399,15 +399,20 @@ export class BattleScreen {
   // ---------------- 播放 ----------------
 
   private enterStep(): Step {
+    // 进场：从画面外沿对角线走到战斗位置，播走路动画（两倍速，看着像小跑）；矿石等没有走路动作的形象自动回退成站立
     let started = false;
+    const inner: Step[] = [];
     return (now) => {
-      if (!started) { started = true; this.startAt = now; }
-      const t = Math.min(1, (now - this.startAt) / 600);
-      for (const a of this.fighters.values()) {
-        const off = (a.f.slot < 10 ? 300 : -300) * (1 - t);
-        a.x = a.homeX + off; a.y = a.homeY + off;
+      if (!started) {
+        started = true; this.startAt = now;
+        for (const a of this.fighters.values()) {
+          const [x, y] = [a.homeX + (a.f.slot < 10 ? 300 : -300), a.homeY + (a.f.slot < 10 ? 300 : -300)];
+          a.x = x; a.y = y;
+          a.walkFast = true;
+          inner.push(this.moveStep(a, () => [a.homeX, a.homeY], 600));
+        }
       }
-      return t >= 1;
+      return inner.map((m) => m(now)).every(Boolean);
     };
   }
 

@@ -132,6 +132,7 @@
     "Logout": [],
     "WarpPanel": [["target", "string"]],
     "MallBuy": [["item", "int"], ["count", "int"]],
+    "OpenDepot": [],
     "AttrReset": [["earth", "int"], ["water", "int"], ["fire", "int"], ["wind", "int"]]
   },
   "s2c": {

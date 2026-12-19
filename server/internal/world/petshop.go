@@ -250,7 +250,11 @@ func (w *World) petShopReply(p, n *entity, win *npcWindow, button int, text stri
 		}
 	case seqPetShopEnd:
 		if button == BtnOK {
-			w.petShopWindow(p, n, 0, -1, 0)
+			if n.id == remotePetDepotID {
+				w.openPetDepot(p, n)
+			} else {
+				w.petShopWindow(p, n, 0, -1, 0)
+			}
 		}
 	case seqPetDepotMenu, seqPetDepotAdd, seqPetDepotGet, seqPetDepotAskAdd, seqPetDepotAskGet:
 		if pool && p.char.AccountID > 0 && p.aiActor == nil {

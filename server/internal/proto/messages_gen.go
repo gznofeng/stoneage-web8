@@ -924,6 +924,11 @@ type MallBuy struct {
 
 func (*MallBuy) MsgType() string { return "MallBuy" }
 
+type OpenDepot struct {
+}
+
+func (*OpenDepot) MsgType() string { return "OpenDepot" }
+
 type AttrReset struct {
 	Earth int `json:"earth,omitempty"`
 	Water int `json:"water,omitempty"`
@@ -1723,6 +1728,8 @@ func DecodeClient(data []byte) (Message, error) {
 		m = &WarpPanel{}
 	case "MallBuy":
 		m = &MallBuy{}
+	case "OpenDepot":
+		m = &OpenDepot{}
 	case "AttrReset":
 		m = &AttrReset{}
 	default:

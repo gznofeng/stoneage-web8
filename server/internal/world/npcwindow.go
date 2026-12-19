@@ -217,6 +217,21 @@ func (w *World) answerNpcWindow(charID, npcID, seq, button int, data string) {
 	if (win.kind == "message" || win.kind == "widemessage" && win.exchange != nil || win.kind == "wideinput" || win.kind == "input") && button&^win.buttons != 0 {
 		return
 	}
+	if vn := w.virtualDepotNPC(win.npc, p); vn != nil { // 右下角仓库按钮的虚拟 NPC（不在任何地图上）
+		switch vn.npc.Function {
+		case "RemoteDepot":
+			w.remoteDepotReply(p, vn, win, button, data)
+		case "PoolItemShop":
+			if !p.busy() {
+				w.poolShopReply(p, vn, win, data)
+			}
+		case "PetShop":
+			if !p.busy() {
+				w.petShopReply(p, vn, win, button, data)
+			}
+		}
+		return
+	}
 	n := w.floors[p.floor][npcID]
 	if w.trailWindowReply(p, n, win, button, data) {
 		return

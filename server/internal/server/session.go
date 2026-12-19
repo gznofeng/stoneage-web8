@@ -553,6 +553,8 @@ func (s *session) handleWorld(m proto.Message) {
 		w.WarpPanel(id, m.Target)
 	case *proto.MallBuy:
 		w.MallBuy(id, m.Item, m.Count)
+	case *proto.OpenDepot:
+		w.OpenDepot(id)
 	case *proto.GmCommand:
 		w.GmCommand(id, m.Text)
 	case *proto.ReturnHome:
@@ -615,8 +617,8 @@ func (s *session) handleWorld(m proto.Message) {
 		w.Vendor(id, m.Cmd, m.Title, m.Kinds, m.Slots, m.Prices)
 	case *proto.StopStayEncounter:
 		w.StopStayEncounter(id)
- 	case *proto.SetStayEncount:
- 		w.SetStayEncount(id, m.On)
+	case *proto.SetStayEncount:
+		w.SetStayEncount(id, m.On)
 	case *proto.BattleDoneSupport:
 		w.BattleDoneSupport(id)
 	case *proto.BattleDone:

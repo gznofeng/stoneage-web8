@@ -74,7 +74,11 @@ func (w *World) petDepotList(p, n *entity, raw string, pets []*Pet, page int) {
 
 func (w *World) petDepotReply(p, n *entity, win *npcWindow, button, sel int) {
 	if button == BtnCancel {
-		w.petShopWindow(p, n, 0, -1, 0)
+		if n.id == remotePetDepotID {
+			w.remoteDepotMenu(p)
+		} else {
+			w.petShopWindow(p, n, 0, -1, 0)
+		}
 		return
 	}
 	if win.seq == seqPetDepotAdd {
@@ -82,11 +86,11 @@ func (w *World) petDepotReply(p, n *entity, win *npcWindow, button, sel int) {
 		if button != 0 || pet == nil {
 			return
 		}
-		if p.char.Gold < petPoolCost(p) {
+		if p.char.Gold < w.petDepotPoolCost(p, n) {
 			w.petDepotResult(p, n, petShopMsg(n, "cost_msg"))
 			return
 		}
-		w.sendWindow(p, n, "message", BtnYesNo, seqPetDepotAskAdd, fmt.Sprintf("\n寄放[%s]\n\n    寄放价格            %d stone\n", pet.displayName(), petPoolCost(p)))
+		w.sendWindow(p, n, "message", BtnYesNo, seqPetDepotAskAdd, fmt.Sprintf("\n寄放[%s]\n\n    寄放价格            %d stone\n", pet.displayName(), w.petDepotPoolCost(p, n)))
 		p.window.event, p.window.depotPet = sel-1, pet
 		return
 	}
@@ -152,7 +156,7 @@ func (w *World) petDepotChooseDeposit(p, n *entity, pets []*Pet) {
 func (w *World) petDepotDeposit(p, n *entity, win *npcWindow, raw string, pets []*Pet) {
 	slot := win.event
 	pet := w.petAt(p, slot)
-	cost := petPoolCost(p)
+	cost := w.petDepotPoolCost(p, n)
 	switch {
 	case pet == nil || pet != win.depotPet:
 		w.petDepotResult(p, n, "宠物栏位已变更，请重新选择。")

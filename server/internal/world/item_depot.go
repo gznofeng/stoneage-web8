@@ -43,7 +43,11 @@ func (w *World) loadItemDepot(p *entity) (string, []*Item, error) {
 func (w *World) itemDepotReply(p, n *entity, win *npcWindow, sel int) {
 	if sel == 0 {
 		if win.seq == seqItemDepotMenu {
-			w.poolShopMenu(p, n)
+			if n.id == remoteItemDepotID {
+				w.remoteDepotMenu(p)
+			} else {
+				w.poolShopMenu(p, n)
+			}
 		} else {
 			w.itemDepotMenu(p, n)
 		}

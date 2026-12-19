@@ -10,6 +10,7 @@ const FEATHER = 24076;
 const SHOP = 24307;
 const CHAT = 22265;
 const FUSION = 22403; // 双星果（item 1582）的图标
+const DEPOT = 16071; // 旅行包裹（item 1986）的图标
 
 /** 画的位置（置中）：聊天 ◆ 钮（778,473）上方一列纵排（热区 ±24，间距 50）；信封对话图标与旧版一样在 (778,473)。 */
 export const GEM_POS: [number, number] = [778, 223];
@@ -18,12 +19,14 @@ export const FUSION_POS: [number, number] = [778, 323];
 export const CHAT_POS: [number, number] = [778, 473];
 export const FEATHER_POS: [number, number] = [778, 373];
 export const SHOP_POS: [number, number] = [778, 423];
+export const DEPOT_POS: [number, number] = [728, 223];
 
 class GemButton {
   private feather: HTMLCanvasElement | null = null;
   private shop: HTMLCanvasElement | null = null;
   private chat: HTMLCanvasElement | null = null;
   private fusion: HTMLCanvasElement | null = null;
+  private depot: HTMLCanvasElement | null = null;
   private gemOn: HTMLCanvasElement | null = null;
   private gemOff: HTMLCanvasElement | null = null;
   private autoOn: HTMLCanvasElement | null = null;
@@ -43,6 +46,7 @@ class GemButton {
     const sr = await assets.imageCanvas(SHOP); if (sr) this.shop = sr[0];
     const cr = await assets.imageCanvas(CHAT); if (cr) this.chat = cr[0];
     const fur = await assets.imageCanvas(FUSION); if (fur) this.fusion = fur[0];
+    const dr = await assets.imageCanvas(DEPOT); if (dr) this.depot = dr[0];
     const gr = await assets.imageCanvas(GEM);
     if (gr) { this.gemOn = gr[0]; this.gemOff = this.grey(gr[0]); }
     const ar = await assets.imageCanvas(AUTO_BATTLE);
@@ -75,6 +79,8 @@ class GemButton {
   chatFrame(ui: Ui, cx: number, cy: number, id: string): boolean { return this.button(ui, this.chat, cx, cy, id); }
   /** 融合材料（双星果）：返回这一帧有没有被点下 */
   fusionFrame(ui: Ui, cx: number, cy: number, id: string): boolean { return this.button(ui, this.fusion, cx, cy, id); }
+  /** 仓库（旅行包裹）：返回这一帧有没有被点下 */
+  depotFrame(ui: Ui, cx: number, cy: number, id: string): boolean { return this.button(ui, this.depot, cx, cy, id); }
 
   /** 商城图标（礼盒礼包图 24307） */
   shopIcon(): HTMLCanvasElement | null { return this.shop; }

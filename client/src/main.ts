@@ -9,7 +9,7 @@ import { Renderer } from "./renderer.ts";
 import { LineScreen, CharSelectScreen, LoginScreen, type App, type Screen, CG } from "./screens.ts";
 import { FONT, FONT_FAMILY, FONT_SIZE, InputBox, Mouse, Ui, drawOverlay, fitOverlay, fitView, measure, nameColorOf } from "./ui.ts";
 import { FONT_PAL, Menus, saveSettings, settings } from "./menus.ts";
-import { gem, GEM_POS, AUTO_POS, FUSION_POS, CHAT_POS, FEATHER_POS, SHOP_POS } from "./gem.ts";
+import { gem, GEM_POS, AUTO_POS, FUSION_POS, CHAT_POS, FEATHER_POS, SHOP_POS, DEPOT_POS } from "./gem.ts";
 import { ACTION_KEYS } from "./actions.ts";
 import { ETC, FieldPanel } from "./fieldpanel.ts";
 import { BattleScreen } from "./battle.ts";
@@ -929,6 +929,8 @@ class FieldScreen implements Screen {
     if (ui.hovered("gem-shop")) ui.bottomLine = "商城：点这里打开石币商城与积分商城。";
     if (gem.fusionFrame(ui, FUSION_POS[0], FUSION_POS[1], "gem-fusion")) this.menus.warp.toggleFusion();
     if (ui.hovered("gem-fusion")) ui.bottomLine = "融合材料：打开五级营养材料的打怪传送点。";
+    if (!battle && gem.depotFrame(ui, DEPOT_POS[0], DEPOT_POS[1], "gem-depot")) app.net?.send({ t: "OpenDepot" });
+    if (!battle && ui.hovered("gem-depot")) ui.bottomLine = "仓库：打开道具仓库 / 宠物仓库（存取不收费）。";
     // 自动遇敌（恶魔宝石）与自动战斗（投掷斧头）悬浮钮
     const encOn = this.autoEncount();
     if (gem.frame(ui, GEM_POS[0], GEM_POS[1], encOn, "gem-enc") && !battle) this.setAutoEncount(!encOn);

@@ -341,6 +341,11 @@ func (w *World) joinEncounter(room *battleRoom, m *entity, slot int, departing b
 			}
 		}
 	}
+	// 战斗开始前自动把人物 MP 回满（额外新功能）：连击等职业技能吃 MP，第一回合就能放
+	if _, maxMP := w.maxHPMP(m); m.char.MP < maxMP {
+		m.char.MP = maxMP
+		w.sendStatus(m)
+	}
 	p := w.playerFighter(m, slot)
 	b.Add(p)
 	// The hunter can keep its pet resting for this escape without
