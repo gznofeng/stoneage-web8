@@ -39,7 +39,7 @@ func (w *World) darkKnowledgeFor(e *entity) *questKnowledge {
 		return k
 	}
 	d.NextRebirth = e.char.Trans + 1
-	d.Missing = missingDarkGuardians(e)
+	d.Missing = nil // H5 人物转生不需要交守护兽
 	d.Reserve = max(0, len(d.Missing)-d.FreePets)
 	if transMax >= 6 && d.NextRebirth == transMax {
 		d.SixthQuests = pendingSixthQuests(e)

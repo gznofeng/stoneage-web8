@@ -296,8 +296,7 @@ func (w *World) transYesMsg(p, n *entity, tensei, k int) {
 
 // ---------------- 人物转生 ----------------
 
-// transmigrate 是 NPC_TransmigrationMain：先交出宠物与碎片，再重算基本状态、清旗标、变回 1 级、送宠物。
-// 原版先改数值再收宠物，收不到时已经改了一半；这里先收（条件刚检查过），收不到就整个不做。
+// transmigrate 是 NPC_TransmigrationMain：H5 不再要求交出守护兽（只扣身上碎片），再重算基本状态、清旗标、变回 1 级、送宠物。
 //
 // 魔界之门的碎片（20613）：npc/npc_transmigration.c:844-858 的 _TRANS_6 段不看转生次数，每一次人物转生都把
 // 身上道具栏（CHAR_getItemIndex 0..CHAR_MAXITEMHAVE）里的碎片全部 CHAR_DelItem，不碰寄放仓库（CHAR_POOLITEM）；
@@ -310,17 +309,6 @@ func (w *World) transmigrate(p *entity, arg string, village int) (completed bool
 	present := 0
 	if list := strings.Split(transVillageArg(arg, village, "Present"), "."); next-1 < len(list) {
 		present = data.Atoi(list[next-1])
-	}
-	if !w.transDelPets(p, c.Trans) {
-		switch {
-		case c.Trans < 4:
-			w.sysMsg(p, "转生所需的守护兽没有带在身上。", colorYellow)
-		case c.Trans == 4:
-			w.sysMsg(p, "5转需要同时带上地、水、火、风四只守护兽。", colorYellow)
-		default:
-			w.sysMsg(p, "转生所需的宠物没有带齐。", colorYellow)
-		}
-		return false
 	}
 	// takeItems 扣碎片、transFlags 加声望都会排存档，此时等级、宠物和任务还没同步。
 	// 以下在同一次世界操作内完成，保留客户端通知，只在最后排完整的进度快照。
