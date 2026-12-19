@@ -20,6 +20,7 @@ import (
 var mallGoods = map[int]mallItem{
 	12808: {Price: 0, Coin: true},                                   // 豪华船生鱼片（itemset6 ID=12808，原价 10）：石币 0
 	24151: {Price: 10, Coin: false},                                 // 福利lv5弓（30 天有效期，ExpDays=30）：积分 10
+	32800: {Price: 20, Coin: false},                                 // 职业熟练度饰品lv2（装备在装饰品位置：战斗结束职业技能熟练度×2）：积分 20
 	32810: {Price: 10, Coin: false},                                 // 年兽礼盒（随机一只年兽）：积分 10
 	2240:  {Price: 50, Coin: false},                                 // 宠技罐头（习得撕裂伤口1，Argument=615）：积分 50
 	2547:  {Price: 5, Coin: false, Pet: 2547, Name: "79级玛蕾菲雅（满成长）"}, // 宠物转生用：积分 5

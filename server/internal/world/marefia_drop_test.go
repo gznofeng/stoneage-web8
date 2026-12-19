@@ -8,7 +8,7 @@ import (
 )
 
 // 私服：四灵兽（group 830..833）不必带任务项链也会出现（appearFree），
-// 并直接掉落极品灵项链（19629..19632，40‰）与四灵石（19625..19628，150‰）。
+// 只掉落极品灵项链（19629..19632，40‰），不再掉四灵石（灵石另有出处）。
 func TestMarefiaStoneDrops(t *testing.T) {
 	for color, tc := range []struct {
 		name              string
@@ -34,7 +34,7 @@ func TestMarefiaStoneDrops(t *testing.T) {
 				t.Fatal("missing necklace gate")
 			}
 			d := g.Battle.Enemies[enemy]
-			if d == nil || d.Items[0] != stone || d.ItemProbs[0] != 150 || d.Items[1] != pure || d.ItemProbs[1] != 40 {
+			if d == nil || d.Items[0] != pure || d.ItemProbs[0] != 40 {
 				t.Fatal("unexpected live drop table")
 			}
 			found := false
@@ -56,22 +56,22 @@ func TestMarefiaStoneDrops(t *testing.T) {
 			if !found {
 				t.Error("encounter still requires the necklace")
 			}
-			gotStone, gotPure := false, false
+			gotPure := false
 			for seed := uint64(1); seed <= 500; seed++ {
 				f := battle.NewEnemy(battle.EnemySpec{Enemy: d, Temp: g.Battle.Temps[d.TempNo], Level: d.LvMin, DropRate: w.Rules.DropRate}, battle.EnemySlot(0), g.Battle.Skills, rand.New(rand.NewPCG(816, seed)))
 				for _, it := range f.Drops {
 					switch it {
-					case stone:
-						gotStone = true
 					case pure:
 						gotPure = true
+					case stone:
+						t.Fatalf("stone carrier no longer drops the stone, got %d", it)
 					default:
 						t.Fatalf("unexpected drop %d", it)
 					}
 				}
 			}
-			if !gotStone || !gotPure {
-				t.Errorf("drops stone=%v pure=%v", gotStone, gotPure)
+			if !gotPure {
+				t.Error("no pure necklace dropped")
 			}
 			talkThrough(w, cl, id, grandma)
 			wantItems(t, w, id, "replacement necklace", map[int]int{19624: 1, stone: 0, pure: 0})

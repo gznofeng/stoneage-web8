@@ -175,6 +175,20 @@ func (w *World) prepareProfessionCommand(e *entity, slot, target int) battle.Com
 	return cmd
 }
 
+// professionSkillBonus 是职业技能熟练度增长倍率：装饰品位置（饰品1/饰品2）装备了
+// AttachFunc=ITEM_ProfSkillX2 的职业熟练度饰品（道具 32800）时为 2 倍，否则 1 倍。
+func (w *World) professionSkillBonus(e *entity) int {
+	if e == nil || e.inv == nil {
+		return 1
+	}
+	for _, slot := range []int{data.SlotDeco1, data.SlotDeco2} {
+		if def := w.itemDef(e.inv[slot]); def != nil && def.AttachFunc == "ITEM_ProfSkillX2" {
+			return 2
+		}
+	}
+	return 1
+}
+
 func (w *World) growProfessionSkill(e *entity, learned []learnedProfessionSkill, slot int, skill data.ProfessionSkill) {
 	record := &learned[slot]
 	if record.Proficiency >= 10000 {
@@ -185,11 +199,24 @@ func (w *World) growProfessionSkill(e *entity, learned []learnedProfessionSkill,
 	if roll <= record.Proficiency+fix {
 		return
 	}
-	record.Proficiency++
-	w.noteProfessionBattleGain(e, skill.ID)
+	old := record.Proficiency
+	gain := 1
+	if e.fight != nil && w.professionSkillBonus(e) > 1 { // 职业熟练度饰品lv2：战斗中的职业技能熟练度增长 ×2
+		gain = 2
+	}
+	if old+gain > 10000 {
+		gain = 10000 - old
+	}
+	if gain <= 0 {
+		return
+	}
+	record.Proficiency += gain
+	for i := 0; i < gain; i++ {
+		w.noteProfessionBattleGain(e, skill.ID)
+	}
 	recordJSON, _ := json.Marshal(learned)
 	e.char.ProfessionSkills = string(recordJSON)
-	if record.Proficiency%1000 == 0 {
+	if record.Proficiency/1000 > old/1000 {
 		w.sysMsg(e, fmt.Sprintf("%s技能熟练度上升为%d级。", skill.Name, record.Proficiency/1000), colorYellow)
 	}
 	total := 0

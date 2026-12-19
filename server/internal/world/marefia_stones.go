@@ -63,7 +63,7 @@ func MarefiaStoneReferences() []MarefiaStoneFact {
 	}
 }
 
-const MarefiaSocketAdvice = "出发前可在渔村（67,62）向巫女购买单人羽毛 #13062（2000 石币）。打到石后，在辅助的「按进度继续」里确认用票回村，再去祖母旁手动镶嵌。守人要求先离队。四灵兽不再需要任务项链 #19624 也会出现，并直接掉落极品灵项链（另掉灵石）。每只基础携石率 15%、携项链率 4%，都受掉率倍率影响。完成成人礼、新藏和祖母领宠任务后，到渔村 2000（49,47）附近找祖母，转宠后的任务进度可能影响对话。留一个空位，已有灵项链时先处理。祖母按地、水、火、风顺序取第一种灵石一颗，随机镶嵌，纯项链占 1/9。使用前核对实际增减，最迟 73 级使用。"
+const MarefiaSocketAdvice = "出发前可在渔村（67,62）向巫女购买单人羽毛 #13062（2000 石币）。守人要求先离队。四灵兽不再需要任务项链 #19624 也会出现，每只基础 4% 携极品灵项链（受掉率倍率影响），不掉灵石——灵石要用旧法子（其他出处）凑。完成成人礼、新藏和祖母领宠任务后，到渔村 2000（49,47）附近找祖母，转宠后的任务进度可能影响对话。留一个空位，已有灵项链时先处理。祖母按地、水、火、风顺序取第一种灵石一颗，随机镶嵌，纯项链占 1/9。使用前核对实际增减，最迟 73 级使用。"
 
 const mmStoneTitle = "玛蕾菲雅满石"
 
@@ -75,12 +75,12 @@ func stoneGuide(q string, nearby bool) (residentGuideExcerpt, bool) {
 		if all || name == s.Name || name == "#"+strconv.Itoa(s.Item) || name == "#"+strconv.Itoa(s.Pure) {
 			if nearby {
 				if !all {
-					return residentGuideExcerpt{Title: mmStoneTitle, Text: fmt.Sprintf("成人礼后人物满%d级，单人带 #19624 到 %d（%d,%d）附近打%s，不带项链也会出；每只基础 15%% 携%s、4%% 携极品灵项链。渔村祖母随机镶嵌，纯项链占 1/9，加%s 2 点。最迟 73 级使用，先核对减项。", s.Gate.MinLevel, s.Floor, s.X, s.Y, s.Carrier, s.Name, s.Stat)}, true
+					return residentGuideExcerpt{Title: mmStoneTitle, Text: fmt.Sprintf("成人礼后人物满%d级，单人带 #19624 到 %d（%d,%d）附近打%s，不带项链也会出；每只基础 4%% 携极品灵项链，不掉灵石。渔村祖母随机镶嵌，纯项链占 1/9，加%s 2 点。最迟 73 级使用，先核对减项。", s.Gate.MinLevel, s.Floor, s.X, s.Y, s.Carrier, s.Stat)}, true
 				}
 				lines = append(lines, fmt.Sprintf("%s %d", s.Name, s.Floor))
 				continue
 			}
-			lines = append(lines, fmt.Sprintf("%s #%d 从%s出发，成人礼后人物满 %d 级，单人经守人 %d（%d,%d），到 %d（%d,%d）附近打%s，纯项链 #%d 加%s 2 点。", s.Name, s.Item, s.Gate.Village, s.Gate.MinLevel, s.Gate.Floor, s.Gate.X, s.Gate.Y, s.Floor, s.X, s.Y, s.Carrier, s.Pure, s.Stat))
+			lines = append(lines, fmt.Sprintf("%s #%d 从%s出发，成人礼后人物满 %d 级，单人经守人 %d（%d,%d），到 %d（%d,%d）附近打%s，只掉极品灵项链 #%d（加%s 2 点），不掉灵石。", s.Name, s.Item, s.Gate.Village, s.Gate.MinLevel, s.Gate.Floor, s.Gate.X, s.Gate.Y, s.Floor, s.X, s.Y, s.Carrier, s.Pure, s.Stat))
 		}
 	}
 	if len(lines) == 0 {
