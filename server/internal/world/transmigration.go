@@ -387,7 +387,7 @@ func (w *World) transReset(p *entity) {
 	w.transFlags(p)
 	c.Level, c.Exp = 1, 0
 	if c.Trans == 5 {
-		c.Points = 610 // 5转1级默认送 610 点可分配属性点
+		c.Points = 120 // 5转1级默认送 120 点可分配属性点
 	} else {
 		c.Points = c.Trans * 10
 	}
