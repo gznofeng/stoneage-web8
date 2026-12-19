@@ -328,13 +328,16 @@ func (w *World) transmigrate(p *entity, arg string, village int) (completed bool
 		w.sysMsg(p, "拿到"+pet.Name+"。", colorWhite)
 	}
 	if next == 5 { // 4 转 5：送机暴骑乘学习同意书 + 6 大骑宠证书
-		// 机暴证（RIDE_PET0）+ 白象 / 金飞 / 红狗 / 蓝龙 / 绿甲 / 红蛙 六本骑乘书
-		for _, id := range []int{20296, 26003, 26008, 26004, 26006, 26005, 26007} {
-			if def := w.game.Items[id]; def != nil {
-				w.addItem(p.inv, w.newItem(def))
-			}
+		if def := w.game.Items[20296]; def != nil {
+			w.addItem(p.inv, w.newItem(def))
 		}
-		w.sysMsg(p, "获得机暴骑乘学习同意书及 6 大骑宠证书。", colorWhite)
+		// 白象 / 金飞 / 红狗 / 蓝龙 / 绿甲 / 红蛙 六本骑乘书，随机给一本
+		certs := []int{26003, 26008, 26004, 26006, 26005, 26007}
+		cert := certs[w.rnd.IntN(len(certs))]
+		if def := w.game.Items[cert]; def != nil {
+			w.addItem(p.inv, w.newItem(def))
+			w.sysMsg(p, "获得机暴骑乘学习同意书及 6 大骑宠证书："+def.Name+"。", colorWhite)
+		}
 	}
 	c.Elder = village // CHAR_LASTTALKELDER
 	w.petsChanged(p)
