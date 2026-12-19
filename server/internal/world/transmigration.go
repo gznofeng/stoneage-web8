@@ -387,7 +387,10 @@ func (w *World) transReset(p *entity) {
 	w.transFlags(p)
 	c.Level, c.Exp = 1, 0
 	if c.Trans == 5 {
-		c.Points = 120 // 5转1级默认送 120 点可分配属性点
+		// 5转1级：等级加点清 0（体力/腕力/耐力/敏捷归零，攻防敏血随之归零），默认送 120 点可分配属性点
+		c.Vital, c.Str, c.Tgh, c.Dex = 0, 0, 0, 0
+		c.ToughRemainder = 0
+		c.Points = 120
 	} else {
 		c.Points = c.Trans * 10
 	}
