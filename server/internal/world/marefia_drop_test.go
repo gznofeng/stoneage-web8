@@ -8,7 +8,7 @@ import (
 )
 
 // 私服：四灵兽（group 830..833）不必带任务项链也会出现（appearFree），
-// 只掉落极品灵项链（19629..19632，40‰），不再掉四灵石（灵石另有出处）。
+// 只掉落极品灵项链（19629..19632，30‰），不再掉四灵石（灵石另有出处）。
 func TestMarefiaStoneDrops(t *testing.T) {
 	for color, tc := range []struct {
 		name              string
@@ -34,7 +34,7 @@ func TestMarefiaStoneDrops(t *testing.T) {
 				t.Fatal("missing necklace gate")
 			}
 			d := g.Battle.Enemies[enemy]
-			if d == nil || d.Items[0] != pure || d.ItemProbs[0] != 40 {
+			if d == nil || d.Items[0] != pure || d.ItemProbs[0] != 30 {
 				t.Fatal("unexpected live drop table")
 			}
 			found := false
