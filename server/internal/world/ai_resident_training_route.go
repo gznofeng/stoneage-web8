@@ -854,6 +854,160 @@ func (w *World) seekResidentTraining(e *entity) bool {
 	return true
 }
 
+// Village gate hysteresis (#647). The layover walks a resident back into the
+// village when the map outside has nothing for it; the first recheck comes
+// after residentGateRecheck. A return within residentGateBounceWindow after
+// the previous wait ended is a bounce: the resident was sent out again,
+// found nothing again and came back. Each bounce doubles the wait, up to
+// 45s<<4 = 12 minutes, and holds the resident inside for that time, unless
+// its own state changes (residentGateState).
+const (
+	residentGateRecheck        = 45 * time.Second
+	residentGateBounceWindow   = 5 * time.Minute
+	residentGateBounceMaxShift = 4
+)
+
+// residentGateState is what can change the outcome of the next route check
+// without a trip outside.
+type residentGateState struct {
+	level, trans, battle, petLevel, petLimit int
+	events, active                           string
+}
+
+func residentGateStateOf(e *entity) residentGateState {
+	s := residentGateState{level: e.char.Level, trans: e.char.Trans, battle: e.pets.Battle, events: e.char.EndEvents, active: e.char.NowEvents}
+	if e.pets.Battle >= 0 && e.pets.Battle < len(e.pets.Pets) {
+		if pet := e.pets.Pets[e.pets.Battle]; pet != nil {
+			s.petLevel, s.petLimit = pet.Level, pet.LimitLevel
+		}
+	}
+	return s
+}
+
+// noteResidentGateReturn runs when the layover brings the resident inside.
+func (t *residentTrainingTrial) noteResidentGateReturn(e *entity, now time.Time) {
+	previousEnd := t.gateEnteredAt.Add(residentGateRecheck << t.gateBounces)
+	if !now.Before(t.gateRecheck) {
+		t.gateScriptID = ""
+	}
+	if !t.gateEnteredAt.IsZero() && now.Sub(previousEnd) < residentGateBounceWindow {
+		t.gateBounces = min(t.gateBounces+1, residentGateBounceMaxShift)
+	} else {
+		t.gateBounces = 0
+	}
+	if state := residentGateStateOf(e); state != t.gateHoldState {
+		// The trip out changed something, quest flags included: it was
+		// not a bounce off an empty map.
+		t.gateBounces, t.gateScriptID = 0, ""
+	}
+	t.gateEnteredAt = now
+	t.gateRecheck = now.Add(residentGateRecheck << t.gateBounces)
+	t.gateHoldState = residentGateStateOf(e)
+}
+
+// residentGateHeld reports a resident that bounced through the village gate
+// and must wait inside until the recheck, or until its state changes.
+func (w *World) residentGateHeld(e *entity) bool {
+	r := e.aiActor.resident
+	t, now := &r.training, w.now()
+	if t.gateBounces == 0 || r.circuit.villageFloor != fishingVillage {
+		return false
+	}
+	if !now.Before(t.gateRecheck) {
+		t.gateScriptID = ""
+		return false
+	}
+	if e.floor != fishingVillage {
+		return false
+	}
+	if r.returning || e.party != nil || r.trainingRoute != nil || r.nativeRouteID != "" ||
+		residentHasFreight(e) || residentGateStateOf(e) != t.gateHoldState {
+		t.gateBounces, t.gateRecheck, t.gateScriptID = 0, time.Time{}, ""
+		return false
+	}
+	// A restarted entry can repeat the same trip, but a different quest
+	// must remain free to use the village during the hold.
+	if r.script != nil && r.script.resumed == nil && !r.script.crossedHeldGate && t.gateScriptID != "" && r.script.entryID == t.gateScriptID {
+		r.script.gateRetryPaused = true
+		w.finishResidentScript(e, "出村后没有任务进展，村口等待结束前先暂停", false)
+	}
+	// An active script, a committed pet practice, or an accepted capture
+	// commission whose meadow offers the target runs through the hold, so
+	// the quest, practice or commission keeps moving, but does not end it:
+	// the wait resumes when that work stops. Quest progress changes the
+	// quest flags and ends the hold above.
+	if r.script != nil || r.abuPracticeTarget > 0 || r.supportAssembly != nil || w.commissionHuntAdvances(e) {
+		return false
+	}
+	return true
+}
+
+// residentGateLanding is the resident as it would stand outside the village
+// gate it would leave by.
+func (w *World) residentGateLanding(e *entity) (*entity, bool) {
+	r := e.aiActor.resident
+	exit := r.circuit.leaveVillage[r.doorOffset]
+	landing, ok := w.game.WarpAt(e.floor, exit.x, exit.y)
+	if !ok || landing.ToFloor != fishingOutskirts {
+		return nil, false
+	}
+	probe := *e
+	probe.floor, probe.x, probe.y = landing.ToFloor, landing.ToX, landing.ToY
+	return &probe, true
+}
+
+// residentGateRouteOpen reports a native or walking training route from
+// the gate landing.
+func (w *World) residentGateRouteOpen(e, probe *entity, checks *[]residentStallAttempt) bool {
+	r := e.aiActor.resident
+	_, native := w.inspectResidentNativeTraining(probe, checks)
+	return native || !w.now().Before(r.retryTrainingRoute) && w.residentWalkingTrainingRoute(probe, false, false) != nil
+}
+
+// The next route check can precede the end of the gate hold.
+func (t *residentTrainingTrial) nextGateCheck() time.Time {
+	if t.gateBounces > 0 && t.gateProbe.Before(t.gateRecheck) {
+		return t.gateProbe
+	}
+	return t.gateRecheck
+}
+
+// stepResidentGateHold keeps a held resident on the village layover (#647).
+func (w *World) stepResidentGateHold(e *entity) bool {
+	if !w.residentGateHeld(e) {
+		return false
+	}
+	// Restore a roster pause before the layover can walk the resident
+	// out of the checkpoint radius. Use the normal validation and retry cap.
+	if w.resumeResidentScript(e) {
+		return true
+	}
+	r := e.aiActor.resident
+	if cp := r.scriptCheckpoint; cp != nil {
+		// A positional checkpoint would be lost on departure. Leave the
+		// probe due until the slot opens or normal validation drops it.
+		if w.aiActors.activeScriptTrials >= 6 || cp.Resident == nil || cp.Resident.ActivityID == "" || e.busy() ||
+			e.assistTask != nil || r.sharedAssist != nil {
+			return true
+		}
+		// Even flag-based quests may have no step on a training map.
+		// Only travel for the missing supplies of this paused quest.
+		id := cp.Resident.ActivityID
+		if !w.now().Before(r.nextPetQuest) &&
+			!w.residentActivityCoolingAfterDeath(e, w.aiActors.activityScripts[id]) {
+			for _, plan := range residentActivities {
+				if plan.ID == id {
+					w.stepResidentQuestTravel(e, plan)
+					break
+				}
+			}
+		}
+		return true
+	}
+	r.training.gateLayover = true
+	return w.stepResidentGateLayover(e)
+}
+
 // residentJunkSaleOpensRoute reports that a native training route opens for
 // probe once the town trip has cleared its junk (#633): the sale frees enough
 // slots and the route has no other block. It plays the trip on a copy with
@@ -898,23 +1052,76 @@ func (w *World) gateForageOffer(e *entity, floor int, nearby bool) (residentShop
 	return w.residentJunkOffer(e, floor, nearby), true
 }
 
-// A model hunt can turn around before the bag fills if the native
-// seller already has a complete surplus stack worth the remaining fare.
+// Only a pinned hunt may turn back early from the field. An ordinary
+// forage filler can start a partial sale at an existing village stop.
 func (w *World) gateSaleDue(e *entity) bool {
+	if e.aiActor.resident.gateBatch != nil {
+		return w.fareBatchDue(e, w.residentFareBlock(e))
+	}
 	if w.freeBagSlots(e) < 2 {
 		return true
 	}
 	r := e.aiActor.resident
-	if r.gateFare == nil || r.workLedger == nil || e.char.Gold >= r.gateFare.Target {
-		return false
-	}
-	for i := range r.workLedger.Blocked {
-		if b := &r.workLedger.Blocked[i]; b.modelFare == r.gateFare && !b.modelFunded && b.NeedGold == r.gateFare.Target {
-			offer, _ := w.gateForageOffer(e, r.circuit.marketFloor, false)
-			return offer.shop != nil && offer.total >= r.gateFare.Target-e.char.Gold && offer.count == e.inv[offer.slot].count()
+	if r.gateFare != nil && r.workLedger != nil && e.char.Gold < r.gateFare.Target {
+		for i := range r.workLedger.Blocked {
+			if b := &r.workLedger.Blocked[i]; b.modelFare == r.gateFare && !b.modelFunded && b.NeedGold == r.gateFare.Target {
+				// Once at the market, clear a town-sized batch instead of
+				// walking back after each drop. Never start a trip for a
+				// partial payment, or use this exception for non-food items.
+				if e.floor == r.circuit.marketFloor && w.freeBagSlots(e) < residentTownJunkFree &&
+					w.now().Before(r.gateForageUntil) && w.residentFareBlock(e) == b &&
+					w.wholeSurplusRation(e, w.residentMeatOffer(e, e.floor, false)) {
+					return true
+				}
+				return w.surplusCoveringFare(e, r.gateFare.Target) > 0
+			}
 		}
 	}
-	return false
+	// Do not divert an ordinary field trip or an unrelated savings goal.
+	if e.floor != fishingVillage && e.floor != r.circuit.marketFloor {
+		return false
+	}
+	if r.gateFare == nil {
+		if !r.training.gateLayover || e.floor != fishingVillage {
+			return false
+		}
+	} else if !w.gateFareMatches(e, r.gateFare) {
+		return false
+	}
+	b := w.residentFareBlock(e)
+	return b != nil && (w.surplusCoveringFare(e, b.NeedGold) > 0 || w.fareBatchDue(e, b))
+}
+
+// Quote only the whole stacks needed to cover the fare, without selling them.
+func (w *World) surplusCoveringFare(e *entity, target int) int {
+	r := e.aiActor.resident
+	offer, junk := w.gateForageOffer(e, r.circuit.marketFloor, false)
+	if offer.shop == nil {
+		return 0
+	}
+	// The seller checks supplies first, then ordinary surplus.
+	// Include both in the prefilter. Only the per-slot replay
+	// below can confirm the fare, even if two quotes overlap.
+	gap := target - e.char.Gold
+	estimate := max(offer.total, offer.batchTotal)
+	if estimate < gap && !junk {
+		extra := w.residentJunkOffer(e, r.circuit.marketFloor, false)
+		estimate += max(extra.total, extra.batchTotal)
+	}
+	if estimate < gap {
+		return 0
+	}
+	probe, bag := *e, *e.inv
+	probe.inv = &bag
+	for offer.shop != nil && offer.total > 0 && offer.count == bag[offer.slot].count() {
+		probe.char.Gold += offer.total
+		if probe.char.Gold >= target {
+			return probe.char.Gold - e.char.Gold
+		}
+		bag[offer.slot] = nil
+		offer, _ = w.gateForageOffer(&probe, r.circuit.marketFloor, false)
+	}
+	return 0
 }
 
 // A resident waiting for a route can also be short of the cash for a
@@ -949,8 +1156,12 @@ func (w *World) gateForageMarket(e *entity) (aiWaypoint, bool) {
 		}
 	}
 	fare := w.residentFareBlock(e)
-	for w.gateSaleDue(&probe) {
+	batch := r.gateBatch != nil || w.partialFareStop(e, fare)
+	for batch || w.gateSaleDue(&probe) {
 		offer, _ := w.gateForageOffer(&probe, c.marketFloor, false)
+		if batch && !w.wholeSurplusRation(&probe, offer) {
+			break
+		}
 		if offer.shop == nil || offer.count != bag[offer.slot].count() || offer.total <= 0 {
 			return aiWaypoint{}, false
 		}
@@ -981,17 +1192,18 @@ func (w *World) gateForageMarket(e *entity) (aiWaypoint, bool) {
 	if !ok {
 		return aiWaypoint{}, false
 	}
-	if w.freeBagSlots(exit) < 2 {
-		// With only one slot, require the original task's actual purchase
-		// quote on return to the village, including its reserve and pet checks.
-		if fare != nil && exit.char.Gold >= fare.NeedGold {
-			for _, plan := range residentActivities {
-				if plan.ID == fare.earnQuest {
-					q, ready := w.residentQuestTravelQuote(exit, plan)
-					return door, ready && q.cost > 0
-				}
+	// If the sale covers the whole fare, check the original departure,
+	// not a hunting trip the resident no longer needs.
+	if fare != nil && exit.char.Gold >= fare.NeedGold {
+		for _, plan := range residentActivities {
+			if plan.ID == fare.earnQuest {
+				q, ready := w.residentQuestTravelQuote(exit, plan)
+				return door, ready && q.cost > 0
 			}
 		}
+		return aiWaypoint{}, false
+	}
+	if w.freeBagSlots(exit) < 2 {
 		return aiWaypoint{}, false
 	}
 	gate := c.leaveVillage[r.doorOffset]
@@ -1019,10 +1231,15 @@ func (w *World) gateArrival(e *entity, door aiWaypoint, floor int) (*entity, boo
 // Take priority over ordinary shop auto-sales. Recheck the remaining
 // itinerary on every step and leave on a failed sale or changed demand.
 func (w *World) stepGateSale(e *entity) bool {
+	w.noteExpiredHunt(e)
 	r := e.aiActor.resident
 	if r.returning || r.script != nil || r.sharedAssist != nil || r.trainingRoute != nil || r.nativeRouteID != "" || e.party != nil || residentHasFreight(e) || e.busy() || w.residentClinicBeforeMarket(e) {
+		if r.gateBatch != nil {
+			r.gateSaleStopped = true
+			w.finishFareBatch(e)
+		}
 		r.gateForageUntil = time.Time{}
-		r.gateFare = nil
+		r.gateFare, r.gateBatch = nil, nil
 		return false
 	}
 	if !r.gateSaleStopped && w.now().Before(r.gateForageUntil) && w.gateSaleDue(e) {
@@ -1036,23 +1253,32 @@ func (w *World) stepGateSale(e *entity) bool {
 			}
 			if nearby, other := w.gateForageOffer(e, e.floor, true); nearby == offer && other == junk {
 				// Inspect the original shortfall before the sale closes it.
+				before := e.char.Gold
 				b := w.residentFareBlock(e)
 				if junk && w.sellResidentJunk(e) || !junk && w.sellResidentMeat(e) {
-					w.noteHuntFunding(e, b, false)
-					w.allowQuestHunt(e)
+					if t := r.gateBatch; t != nil {
+						t.proceeds += e.char.Gold - before
+						if e.char.Gold <= before {
+							r.gateSaleStopped = true
+						}
+					} else {
+						w.noteHuntFunding(e, b, before, false)
+						w.allowQuestHunt(e)
+					}
 					return true
 				}
 			}
 		}
 		r.gateSaleStopped = true
 	}
+	w.finishFareBatch(e)
 	e.aiActor.goal = "结束市场行程，返回村内"
 	w.walkAIResident(e, r.circuit.leaveMarket[r.doorOffset])
 	// Expiry cancels sales, not the walk out. Keep ordinary selling
 	// suppressed until the resident has actually left the shop.
 	if e.floor != r.circuit.marketFloor && (!w.now().Before(r.gateForageUntil) || r.gateSaleStopped) {
 		r.gateForageUntil = time.Time{}
-		r.gateFare = nil
+		r.gateFare, r.gateBatch = nil, nil
 	}
 	return true
 }
@@ -1074,6 +1300,9 @@ func (w *World) allowQuestHunt(e *entity) {
 // quest retains its own deadline; never extend or recreate the block.
 func (w *World) gateFareNeeded(e *entity) bool {
 	r := e.aiActor.resident
+	if r.gateBatch != nil {
+		return w.fareBatchCurrent(e, w.residentFareBlock(e))
+	}
 	if r.gateFare != nil && !r.gateForageUntil.IsZero() {
 		return w.now().Before(r.gateForageUntil) && w.gateFareMatches(e, r.gateFare)
 	}
@@ -1091,6 +1320,34 @@ func (w *World) gateFareSnapshot(e *entity) *residentEarnGoal {
 func (w *World) gateFareMatches(e *entity, original *residentEarnGoal) bool {
 	g := e.aiActor.resident.earnGoal
 	return original != nil && g != nil && original.For == g.For && original.Target == g.Target && original.Until.Equal(g.Until) && w.savingResidentQuestFare(e)
+}
+
+// If only the escort blocks the last sale, visit the public nurse first.
+// A hypothetical heal may justify the detour, never a sale or departure.
+func (w *World) gateCatchNeedsClinic(village *entity) bool {
+	r := village.aiActor.resident
+	if village.pets == nil || r.clinicVisited || !w.aiActors.adaptiveTraining || w.residentQuestTravelPet(village) >= 0 || !w.now().Before(r.gateForageUntil) {
+		return false
+	}
+	b := w.residentFareBlock(village)
+	if b == nil || w.surplusCoveringFare(village, b.NeedGold) == 0 || village.char.Gold < w.residentCashReserve(village) {
+		return false
+	}
+	probe, pets := *village, *village.pets
+	probe.pets = &pets
+	for slot, pet := range pets.Pets {
+		if !w.residentBattlePetAvailable(village, slot) {
+			continue
+		}
+		full := *pet
+		full.HP = w.petMaxHP(pet)
+		pets.Pets[slot] = &full
+	}
+	if w.residentQuestTravelPet(&probe) < 0 {
+		return false
+	}
+	_, ok := w.gateForageMarket(&probe)
+	return ok
 }
 
 // After a drop the two-slot hunt can no longer run. Finish the
@@ -1116,7 +1373,15 @@ func (w *World) returnGateCatch(e *entity) bool {
 	}
 	market, ok := w.gateForageMarket(village)
 	if !ok {
-		return false
+		if !w.gateCatchNeedsClinic(village) {
+			return false
+		}
+		if e.floor == fishingVillage {
+			return w.stepResidentQuestResupply(e)
+		}
+		e.aiActor.goal = "护送宠受伤，先回渔村治疗再卖猎物筹路费"
+		w.walkAIResident(e, door)
+		return true
 	}
 	if e.floor == fishingVillage {
 		door = market
@@ -1129,6 +1394,7 @@ func (w *World) returnGateCatch(e *entity) bool {
 // Only keep the handoff while the original cash gap remains. A new
 // assignment, failed sale or expired window returns control to the planner.
 func (w *World) resumeGateForage(e *entity) bool {
+	w.noteExpiredHunt(e)
 	r := e.aiActor.resident
 	available := w.residentLedgerMode() == residentLedgerOn && w.now().Before(r.gateForageUntil) && !r.returning && r.script == nil && r.sharedAssist == nil && r.trainingRoute == nil && r.nativeRouteID == "" && e.party == nil && !residentHasFreight(e) && !e.busy()
 	// A field payout can close the gap before unloading. Keep the original
@@ -1137,7 +1403,7 @@ func (w *World) resumeGateForage(e *entity) bool {
 	// Wait for the normal dispatcher instead of stepping back out of town.
 	if available && e.floor == fishingVillage && r.gateFare != nil && w.now().Before(r.nextPetQuest) && w.fundedQuestInVillage(e) {
 		res := r.workLedger.Resume
-		if res.modelHunt == r.gateFare && residentSelectedBid(r.intent).fundedDispatch == res && w.validSupplyResume(e, res) && !w.residentClinicBeforeMarket(e) &&
+		if (res.modelHunt == r.gateFare || res.marketFare == r.gateFare) && residentSelectedBid(r.intent).fundedDispatch == res && w.validSupplyResume(e, res) && !w.residentClinicBeforeMarket(e) &&
 			r.nextPetQuest.Before(res.Deadline) && r.nextPetQuest.Before(r.gateForageUntil) && r.nextPetQuest.Before(r.intent.Until) {
 			e.aiActor.goal = "路费已足，在渔村等候原任务冷却"
 			return true
@@ -1155,15 +1421,22 @@ func (w *World) resumeGateForage(e *entity) bool {
 				}
 			}()
 		}
+		// The clinic script stops at the counter. Keep the existing fare
+		// deadline through the public exit and reprice in the village.
+		if e.floor == fishingClinic && r.clinicVisited && r.gateFare != nil && w.residentFareBlock(e) != nil &&
+			w.walkPublicResidentExit(e, r.circuit.leaveClinic[r.doorOffset], "护送宠就诊结束，回村重新核算路费") {
+			return true
+		}
 		if w.returnGateCatch(e) {
 			return true
 		}
-		if (e.floor == fishingVillage || e.floor == fishingOutskirts) && (!w.fixedResidentLeveling(e) || w.residentCampaignGoalAllowed(e, w.residentDecisionState(e), "forage", "", false)) && w.forageResidentMeat(e) {
+		fromHome := e.floor == fishingCircuit.homeFloor && r.gateFare != nil
+		if (fromHome || e.floor == fishingVillage || e.floor == fishingOutskirts) && (!w.fixedResidentLeveling(e) || w.residentCampaignGoalAllowed(e, w.residentDecisionState(e), "forage", "", false)) && w.forageResidentMeat(e) {
 			return true
 		}
 	}
 	r.gateForageUntil = time.Time{}
-	r.gateFare = nil
+	r.gateFare, r.gateBatch = nil, nil
 	return false
 }
 
@@ -1181,6 +1454,12 @@ func (w *World) stepResidentGateLayover(e *entity) bool {
 		t.abuTrial = nil
 		return false
 	}
+	// A training diversion must not invalidate a roster checkpoint on
+	// either side of the door, even when the gate recheck is already due.
+	if cp := r.scriptCheckpoint; cp != nil && w.aiActors.activeScriptTrials >= 6 &&
+		!cp.expired(now, residentCheckpointMaxAge) && !cp.stalled() {
+		return true
+	}
 	door := c.returnVillage[r.doorOffset]
 	if e.floor == fishingOutskirts {
 		before := e.fight
@@ -1194,9 +1473,13 @@ func (w *World) stepResidentGateLayover(e *entity) bool {
 			e.fight.residentGateReturn = true
 		}
 		if e.floor == c.villageFloor {
-			t.gateRecheck = now.Add(45 * time.Second)
+			// A return soon after the previous wait means the village
+			// check sent the resident out to a map that had nothing for
+			// it. Wait longer each time, so the two checks cannot trade
+			// the resident through the gate every step (#647).
+			t.noteResidentGateReturn(e, now)
 			t.gateRest = aiWaypoint{}
-			w.recordAIProfile(e.aiActor, "补给", "村外没有适级且安全的练级点，先回村准备")
+			w.recordAIProfileState(e.aiActor, "补给", "村外没有适级且安全的练级点，先回村准备")
 		}
 		return true
 	}
@@ -1216,6 +1499,9 @@ func (w *World) stepResidentGateLayover(e *entity) bool {
 		// resumeGateForage even while still on the village side.
 		fare := w.gateFareSnapshot(e)
 		if fare != nil {
+			if b := w.residentFareBlock(e); w.partialFareStop(e, b) {
+				r.gateBatch = &residentFareBatch{fare: fare, goal: r.earnGoal, key: b.Key, at: b.At, balance: b.Filler.startGold}
+			}
 			r.gateFare = fare
 			r.gateForageUntil = now.Add(3 * time.Minute)
 			r.gateSaleStopped = false
@@ -1223,7 +1509,7 @@ func (w *World) stepResidentGateLayover(e *entity) bool {
 		w.walkAIResident(e, door)
 		if fare != nil || e.floor == c.marketFloor {
 			if fare == nil {
-				r.gateFare = nil
+				r.gateFare, r.gateBatch = nil, nil
 				r.gateSaleStopped = false
 				r.gateForageUntil = now.Add(3 * time.Minute)
 			}
@@ -1238,24 +1524,26 @@ func (w *World) stepResidentGateLayover(e *entity) bool {
 	}
 	var checks []residentStallAttempt
 	optionsExhausted, trialAvailable, saleOpensRoute := false, false, false
-	if !now.Before(t.gateRecheck) {
-		exit := c.leaveVillage[r.doorOffset]
-		if landing, ok := w.game.WarpAt(e.floor, exit.x, exit.y); ok && landing.ToFloor == fishingOutskirts {
-			probe := *e
-			probe.floor, probe.x, probe.y = landing.ToFloor, landing.ToX, landing.ToY
-			_, native := w.inspectResidentNativeTraining(&probe, &checks)
-			if !native && slices.ContainsFunc(checks, func(c residentStallAttempt) bool { return c.Result == residentRouteBagRejection }) {
-				saleOpensRoute = w.residentJunkSaleOpensRoute(&probe)
-			}
-			if native || !now.Before(r.retryTrainingRoute) && w.residentWalkingTrainingRoute(&probe, false, false) != nil {
+	// Back off repeated exits, not the search for alternatives. In particular
+	// a transport needs two minutes of continuous failed checks in this village.
+	held := t.gateBounces > 0 && now.Before(t.gateRecheck)
+	if !now.Before(t.nextGateCheck()) {
+		t.gateProbe = now.Add(residentGateRecheck)
+		if probe, ok := w.residentGateLanding(e); ok {
+			if w.residentGateRouteOpen(e, probe, &checks) {
+				t.gateRecheck = now
 				t.gateLayover = false
 				r.stall = residentStall{}
 				return false
 			}
+			if slices.ContainsFunc(checks, func(c residentStallAttempt) bool { return c.Result == residentRouteBagRejection }) {
+				saleOpensRoute = w.residentJunkSaleOpensRoute(probe)
+			}
 			if w.Rules.EncounterRate > 0 && w.game.Battle != nil {
-				if anchor, ok := w.residentNearbyTrainingAnchor(&probe); ok {
+				if anchor, ok := w.residentNearbyTrainingAnchor(probe); ok {
 					t.replacement, t.replacementFloor = anchor, probe.floor
 					t.noPracticeUntil = time.Time{}
+					t.gateRecheck = now
 					t.gateLayover = false
 					r.stall = residentStall{}
 					return false
@@ -1264,7 +1552,7 @@ func (w *World) stepResidentGateLayover(e *entity) bool {
 					Direction: "从村外落点找练级区", Result: "已核实村口落点，附近没有可达且符合安全与经验条件的遇敌区",
 				})
 			}
-			if w.stepResidentBuyTrainingReturn(e, &probe) || w.startResidentSupportAssembly(e, &probe) {
+			if w.stepResidentBuyTrainingReturn(e, probe) || w.startResidentSupportAssembly(e, probe) {
 				return true
 			}
 			walkingReady := !now.Before(r.retryTrainingRoute)
@@ -1292,7 +1580,9 @@ func (w *World) stepResidentGateLayover(e *entity) bool {
 				})
 			}
 		}
-		t.gateRecheck = now.Add(45 * time.Second)
+		if !held {
+			t.gateRecheck = now.Add(residentGateRecheck)
+		}
 		practice, reason := w.inspectResidentAbuPetPractice(e, false)
 		if practice.recovery {
 			w.commitResidentAbuPractice(e, practice)
@@ -1327,7 +1617,11 @@ func (w *World) stepResidentGateLayover(e *entity) bool {
 	// and the route checks are unchanged.
 	if len(checks) > 0 && w.Rules.EncounterRate > 0 && !w.residentLowYieldTrainingAllowed(e) {
 		r.waitCap.lowerTierUntil = now.Add(residentWaitLowerTierHold)
-		t.gateRecheck = now
+		if held {
+			t.gateProbe = now
+		} else {
+			t.gateRecheck = now
+		}
 		w.recordAIProfile(e.aiActor, "换练级点", "没有适级且安全的练级点，放宽到经验较少但稳定的低一档练级区再查一次")
 		return true
 	}

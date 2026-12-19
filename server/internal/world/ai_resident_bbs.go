@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"sa/server/internal/activities"
 )
 
 // The resident forum (BBS, #525/#530) is where residents publish findings
@@ -130,8 +132,17 @@ type ResidentBBSAdoption struct {
 	Result          string  `json:"result"`
 }
 
+// Keep verified fare outcomes local to the line and the loaded scripts.
+// They are observations, not instructions, votes or estimates of success.
+type residentFareWitness struct {
+	author, quest string
+	program       *activities.Script
+	at            time.Time
+}
+
 // residentBBS is the in-memory copy of this line's posts, oldest first.
 type residentBBS struct {
+	fareWitnesses       []residentFareWitness
 	conflictedIDs       map[int]bool // includes identifiable copies rejected during reload
 	protectedSlots      map[string]time.Time
 	posts               []*ResidentBBSPost
@@ -174,6 +185,7 @@ type residentBBSWindow struct {
 	battles, petDowns          int
 	unsafe                     bool
 	field                      bool // a field run outside a formal training window
+	paceSettled                bool // continuous field run checked at its last battle
 	monsters                   []string
 }
 
@@ -285,7 +297,8 @@ func (w *World) EnableResidentBBS() error {
 	for _, p := range bbs.posts {
 		training := p.Board == residentBBSBoardTrain && p.Training != nil
 		camp := p.Board == "chat" && p.Event != nil && p.Event.Kind == campEvent && p.Event.Camp != nil
-		if !bbs.conflictedIDs[p.ID] || !(training || camp) {
+		fare := p.Board == "chat" && p.Event != nil && p.Event.Kind == fareCompletionEvent && p.Event.Fare != nil
+		if !bbs.conflictedIDs[p.ID] || !(training || camp || fare) {
 			continue
 		}
 		until := time.Unix(p.Created, 0).Add(residentBBSFresh)
@@ -411,7 +424,9 @@ func (w *World) noteResidentBBSTraining(e *entity, window residentBBSWindow) {
 		w.bumpSpotDiag("bbs:not_counted")
 		return
 	}
-	window.pace = w.stableBBSPace(window.started, now, window.pace)
+	if !window.paceSettled {
+		window.pace = w.stableBBSPace(window.started, now, window.pace)
+	}
 	rate := window.baseXP / window.minutes
 	key := residentBBSSpotKey{floor: window.floor, area: window.area, party: window.party, band: window.level / residentBBSLevelBand}
 	t := r.bbsTallies[key]
@@ -675,6 +690,14 @@ func (w *World) recordResidentBBSAdoption(e *entity, id int, window residentBBSW
 	}
 	post := bbs.trainingReport(i, w.now())
 	if post == nil || post.Author == e.aiActor.key {
+		return false
+	}
+	// The reader may already have been two levels from the report when
+	// choosing it. Never add the reader's own tolerance a second time.
+	// Include battle levels as well as the level at settlement.
+	low, high := post.Training.LevelMin-2, post.Training.LevelMax+2
+	if window.level < low || window.level > high ||
+		window.bounds.low > 0 && (window.bounds.low < low || window.bounds.high > high) {
 		return false
 	}
 	// Conditions can change after selection. A mixed or unknown pace

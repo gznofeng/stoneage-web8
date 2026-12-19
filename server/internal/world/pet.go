@@ -29,6 +29,9 @@ const (
 type Pet struct {
 	fruitEffect addExp // Session-only. _PET_ADD_EXP is disabled, so this never boosts XP.
 
+	PrincessRecipient int64 `json:"princessRecipient,omitempty"`
+	KugaRecipient     int64 `json:"kugaRecipient,omitempty"`
+	HeroRecruit       int   `json:"heroRecruit,omitempty"` // Original hero-island training event, never inferred from species.
 	// Only a resident capture on the reviewed event 35 hunt may be surrendered automatically.
 	KatanCatch   bool   `json:"katanCatch,omitempty"`
 	CommissionID int64  `json:"commissionId,omitempty"`
@@ -106,6 +109,8 @@ type petBag struct {
 	Battle  int            `json:"battle"`
 	Standby int            `json:"standby"`
 	Pool    []*Pet         `json:"pool,omitempty"` // 寄放在宠物店的宠物（CHAR_POOLPET，petshop.go）
+	// The ground entity is a view of this pet, not a second copy.
+	Following *Pet `json:"following,omitempty"`
 	// 骑宠（ride.go）：骑着的那一格（CHAR_RIDEPET，-1 没有）、能骑的宠物等级上限（CHAR_LEARNRIDE，0 当作预设）、
 	// 骑宠证书（CHAR_LOWRIDEPETS / 1 / 2 的位元）
 	Ride            int       `json:"ride"`

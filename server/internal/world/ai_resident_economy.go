@@ -256,6 +256,23 @@ func (w *World) stepResidentTreatmentSale(e *entity) bool {
 	return true
 }
 
+// A partial fare is not an emergency. Keep the ordinary ration reserve
+// even when the general market would allow a last-slot or cash exception.
+func (w *World) wholeSurplusRation(e *entity, offer residentShopOffer) bool {
+	if offer.shop == nil || offer.total <= 0 || offer.count != e.inv[offer.slot].count() ||
+		!residentMeat(w.itemDef(e.inv[offer.slot])) {
+		return false
+	}
+	stock := 0
+	for slot := data.EquipSlots; slot < data.ItemSlots; slot++ {
+		it := e.inv[slot]
+		if it != nil && !it.QuestReward && !it.Merged && !w.protectedPersonalMaterial(e, slot) && residentMeat(w.itemDef(it)) {
+			stock += it.count()
+		}
+	}
+	return stock-offer.count >= residentMeatReserve
+}
+
 func (w *World) residentMeatOffer(e *entity, floor int, nearby bool) residentShopOffer {
 	return w.residentSupplyOffer(e, floor, nearby, false)
 }
@@ -482,6 +499,10 @@ func (w *World) residentSupplyRecoveryPoints(e *entity, shortfallBefore, proceed
 // A resident only sells a low-level duplicate it owns and keeps its
 // starter, the stronger copy and every assigned or special pet.
 func (w *World) residentSalePetSlot(e *entity) int {
+	// A trip to retrieve a follower must never fall back to a sale.
+	if e.pets.Following != nil {
+		return -1
+	}
 	for i := 1; i < len(e.pets.Pets); i++ {
 		p := e.pets.Pets[i]
 		if p == nil || p.CommissionID != 0 || p.Owner != e.char.ID || p.FreeName != "" || p.Level > 5 || p.GetLevel > 5 ||

@@ -50,6 +50,7 @@ type aiActorProfile struct {
 	modelCalls         [3]time.Time
 	resident           *aiResident
 	history            []aiActorMilestone
+	lastStateLine      aiStateLine // transient, never copied into the save
 }
 
 type aiActorRoster struct {
@@ -136,6 +137,7 @@ func (w *World) EnableFixedResidentLevelingCampaign() {
 
 type aiActorSave struct {
 	store.Character
+	SouthFollowUp      *southFollowUp                      `json:"aiSouthFollowUp,omitempty"`
 	AbuVisit           string                              `json:"aiAbuVisit,omitempty"`
 	Goal               string                              `json:"aiGoal,omitempty"`
 	Mount              *string                             `json:"aiMount,omitempty"`
@@ -397,6 +399,10 @@ func (w *World) loadAIActors(ctx context.Context, line, residents int, unified b
 				p.resident.scriptExperience = state.ScriptExperience
 				p.resident.assistWorkflow = w.restoreResidentAssistWorkflow(state.AssistWorkflow)
 				p.resident.scriptCheckpoint = state.ScriptCheckpoint
+				if f := state.SouthFollowUp; f.valid(state.Floor, state.X, state.Y, w.now()) && state.ScriptCheckpoint == nil {
+					p.resident.lastScript, p.resident.followUpUntil = f.From, f.Until
+					p.resident.lastScriptUntil = f.Until.Add(residentSharedAssistCooldown - residentFollowUpWindow)
+				}
 				p.resident.abuVisit = state.AbuVisit
 				p.resident.restoreTravelFees(&state, w.now())
 				p.resident.nextBackupStorage = state.NextBackupStorage
@@ -653,6 +659,7 @@ func (w *World) aiActorSnapshot(e *entity, c store.Character) aiActorSave {
 		} else if cp := w.residentSharedWalkCheckpoint(e); cp != nil {
 			state.ScriptCheckpoint = cp
 		}
+		state.SouthFollowUp = w.southFollowUp(e, state.ScriptCheckpoint)
 		state.NativeRouteFees = maps.Clone(p.resident.nativeRouteFees)
 		state.QuarryPaidRoute = p.resident.quarryPaidRoute
 		state.NextBackupStorage = p.resident.nextBackupStorage
@@ -752,7 +759,7 @@ func (w *World) placeAIActor(p *aiActorProfile, floor, x, y int) *entity {
 		floor: floor, x: x, y: y, dir: c.Dir, client: nopClient{}, char: c, visible: map[int]bool{},
 		inv: parseInventory(c.Items), pets: w.loginPets(c.Pets), magic: parseMagic(c.Magic),
 		addExp: parseAddExp(c.AddExp), book: parseAddressBook(c.AddressBook), fs: fsTell | fsTrade,
-		stepTokens: StepBurst}
+		fmc: parseFmChar(c.Family), stepTokens: StepBurst}
 	if r := p.resident; r != nil {
 		// Roster wake-up reuses the profile but loginPets replaced both pets.
 		r.katanTalk = sceneryTalk{}
@@ -783,9 +790,14 @@ func (w *World) placeAIActor(p *aiActorProfile, floor, x, y int) *entity {
 	w.setLuck(e)
 	w.loginAttach(e)
 	w.placeOnFloor(e, floor, x, y, e.dir)
+	w.restoreFollowingPet(e)
 	w.maintainAIActorMount(e)
 	w.saveAIActor(e)
 	return e
+}
+
+func (w *World) aiCanStep(floor, x, y, nx, ny int) bool {
+	return w.aiWalkable(floor, nx, ny) && w.game.Tiles.ClearStepSides(w.game.Floors[floor], x, y, nx, ny)
 }
 
 func (w *World) aiWalkable(floor, x, y int) bool {
@@ -1158,7 +1170,7 @@ func (w *World) roamAIActor(e *entity) {
 	for i := range MOVE {
 		dir := (start + i) % len(MOVE)
 		x, y := e.x+MOVE[dir][0], e.y+MOVE[dir][1]
-		if w.aiWalkable(e.floor, x, y) {
+		if w.aiCanStep(e.floor, e.x, e.y, x, y) {
 			w.movePlayer(e, e.x, e.y, dir)
 			return
 		}
@@ -1375,6 +1387,9 @@ func (w *World) aiBattleCommands(e *entity) {
 				}
 			}
 		}
+		if adaptivePvE && command.Kind == battle.Attack && target >= 0 && petReliable && !petMayFall && ft.petCmd == nil && w.guardSOTFinisher(e, ft, target) {
+			command = battle.Command{Kind: battle.Guard, Target: -1}
+		}
 		if guardian >= 0 && command.Kind == battle.Capture {
 			command.CaptureOnly = ft.b.F[guardian]
 		} else if command.Kind == battle.Capture && adaptivePvE && p.resident.doctorFirst != nil {
@@ -1433,8 +1448,17 @@ func (w *World) aiBattleCommands(e *entity) {
 				}
 			}
 		}
+		if ft.room.pvp && w.aiActors.adaptiveTraining && command.Kind == battle.Attack && command.Skill == nil {
+			command.Skill = residentDuelControl(e, ft, pet, target)
+		}
 		if adaptivePvE && command.Kind == battle.Attack && command.Skill == nil && !petMayFall && !canFinish && enemies == 1 && incoming*5 < player.HP && protected < 0 && baby < 0 {
 			command.Skill = residentDonationSkill(e, ft, pet, target)
+			if command.Skill == nil && !canRemoveThreat {
+				command.Skill = residentFieldAttack(e, ft, pet, target)
+				if command.Skill != nil && (command.Skill.ID == 600 || command.Skill.ID == 612 || villageBoost(command.Skill)) {
+					command.Target = pet.Slot
+				}
+			}
 		}
 		ft.petCmd = &command
 		if canRemoveThreat && command.Kind == battle.Attack && !ft.residentPetThreatAttack {

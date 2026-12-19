@@ -26,7 +26,7 @@ import { AiWindow } from "./aisetting.js";
 
 const params = new URLSearchParams(location.search);`,
 		`{ FONT_PAL, Menus, saveSettings, settings }`, `{ FONT_PAL, Menus, getBattleMode, setBattleMode, saveSettings, settings }`,
-		`{ loadAi } from "./ai.js`, `{ defaultAi, loadAi, saveAi, TARGET_LABEL } from "./ai.js`,
+		`{ loadAi`, `{ defaultAi, loadAi, saveAi, TARGET_LABEL`, // 导入名列表可能加过别的名字（如 RIDE_CERT），只匹配到花括号为止
 		`let screen         = { frame() {} };`, `const assistChoices = new AiWindow({ inv: () => inventory.items, professionSkills: () => selfStatus?.professionSkills ?? [] });
 const activePetSkills = () => pets?.pets?.find((p) => p.slot === pets.battle)?.skills ?? [];
 const assist = new FieldAssist(canvas.parentElement, {

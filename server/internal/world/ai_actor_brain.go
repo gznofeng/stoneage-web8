@@ -562,6 +562,11 @@ func (w *World) recoverySlotForChoice(e *entity, health, combat bool, missing in
 		if d == nil || d.UseFunc != "ITEM_useRecovery" || (combat && d.Field == 2) || (!combat && d.Field == 1) {
 			continue
 		}
+		// Automatic recovery must respect the saved reward marker even
+		// when the temporary fare plan expires or is lost on reload.
+		if e.inv[slot].QuestReward && isResident(e) {
+			continue
+		}
 		// Marlon's bait is also a 5 HP recovery item. Reserve it for the
 		// capture while this resident is on the expedition.
 		if d.ID == 2456 && isResident(e) && e.aiActor.resident.marlon != nil {
@@ -685,6 +690,11 @@ func (w *World) reserveHaroHerb(e *entity, id int) bool {
 
 func (w *World) recoveryItemSlot(e *entity) int {
 	for i := data.EquipSlots; i < data.ItemSlots; i++ {
+		// Count only supplies the resident may use when joining a party
+		// or healing an ally. Keep marked rewards out of both decisions.
+		if it := e.inv[i]; it != nil && it.QuestReward && isResident(e) {
+			continue
+		}
 		if d := w.itemDef(e.inv[i]); isBattleRecovery(d) && !w.reserveHaroHerb(e, d.ID) {
 			return i
 		}
@@ -740,7 +750,7 @@ func (w *World) actorTrainingStep(e *entity) (int, bool) {
 		for d, offset := range MOVE {
 			x, y := c.x+offset[0], c.y+offset[1]
 			point := [2]int{x, y}
-			if visited[point] || !w.aiWalkable(e.floor, x, y) {
+			if visited[point] || !w.aiCanStep(e.floor, c.x, c.y, x, y) {
 				continue
 			}
 			visited[point] = true

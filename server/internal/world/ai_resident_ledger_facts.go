@@ -20,11 +20,83 @@ type residentLedgerPlanningFacts struct {
 	Scripts    []residentLedgerScriptFact `json:"scripts,omitempty"`
 }
 
+// One witness per resident and quest. A new completion refreshes the
+// observation without making a single resident count as several peers.
+func (bbs *residentBBS) rememberFareCompletion(author, quest string, program *activities.Script, now time.Time) {
+	if author == "" {
+		return
+	}
+	rows := slices.DeleteFunc(bbs.fareWitnesses, func(v residentFareWitness) bool {
+		return now.Sub(v.at) >= residentBBSFresh || v.author == author && v.quest == quest
+	})
+	if len(rows) >= residentBBSRing {
+		rows = slices.Delete(rows, 0, 1)
+	}
+	bbs.fareWitnesses = append(rows, residentFareWitness{author, quest, program, now})
+}
+
+func (w *World) peerFareCompletions(e *entity, quest string) int {
+	if !w.residentSupplySharingEnabled() || e.aiActor.key == "" {
+		return 0
+	}
+	program := w.aiActors.activityScripts[quest]
+	if program == nil || w.aiActors.scripts[program.ID] != program {
+		return 0
+	}
+	seen, now := make(map[string]bool), w.now()
+	for _, v := range w.aiActors.bbs.fareWitnesses {
+		if v.author != e.aiActor.key && v.quest == quest && v.program == program && !now.Before(v.at) && now.Sub(v.at) < residentBBSFresh {
+			seen[v.author] = true
+		}
+	}
+	// A posted witness may also be in the live buffer. Count an author
+	// once, including when several reports survive a reload.
+	bbs := w.aiActors.bbs
+	revision := ""
+	for i, p := range bbs.posts {
+		if p.Board != "chat" || p.Event == nil || p.Event.Kind != fareCompletionEvent || p.Event.Fare == nil || p.Event.Fare.Quest != quest ||
+			p.Version != 1 || p.Line != w.aiActors.line || p.Seq < 0 || !bbs.uniquePostID(i) ||
+			p.Training != nil || p.Experience != nil || p.Event.Camp != nil || p.Author == "" || p.Author == e.aiActor.key || seen[p.Author] ||
+			p.Created <= 0 || p.Created > now.Unix() || now.Sub(time.Unix(p.Created, 0)) >= residentBBSFresh {
+			continue
+		}
+		if revision == "" {
+			revision = residentSupplyRevision(program)
+		}
+		if p.Event.Fare.Revision == revision && p.Event.Target == residentLedgerQuestTitle(quest) {
+			seen[p.Author] = true
+		}
+	}
+	return len(seen)
+}
+
 type residentLedgerGoldFact struct {
-	Work      string `json:"work"`
-	Need      int    `json:"need"`
-	Shortfall int    `json:"shortfall"`
-	Forage    bool   `json:"forageAvailable"`
+	LastHuntGap     int    `json:"ownPreviousForageExpiredShortBy,omitempty"`
+	PeerCompletions int    `json:"otherResidentsCompletedQuestAfterForageFundingLast6h,omitempty"`
+	Work            string `json:"work"`
+	Need            int    `json:"need"`
+	Shortfall       int    `json:"shortfall"`
+	Forage          bool   `json:"forageAvailable"`
+	FareOption      string `json:"fareFundingOption,omitempty"`
+	SaleQuote       int    `json:"wholeStackSaleQuoteCoveringGap,omitempty"`
+}
+
+// Only the bound fare receives automatic handoff after a forage dispatch.
+// A sale quote is neither cash on hand nor a guarantee of onward travel.
+func (w *World) finalizeLedgerGoldFacts(e *entity, q *residentLedgerPlanRequest, facts *residentLedgerPlanningFacts) {
+	q.fareEvidence = ledgerFareEvidence{}
+	available := slices.Contains(q.options, ledgerForageOption)
+	for i := range facts.GoldGaps {
+		g := &facts.GoldGaps[i]
+		g.Forage = available
+		g.FareOption, g.SaleQuote, g.PeerCompletions = "", 0, 0
+		if available && q.hunt != nil && q.hunt.key == g.Work && q.hunt.fare.Target == g.Need && g.Shortfall > 0 && g.Need-e.char.Gold == g.Shortfall {
+			g.FareOption = ledgerForageOption
+			g.PeerCompletions = w.peerFareCompletions(e, q.hunt.quest)
+			q.fareEvidence = ledgerFareEvidence{peer: g.PeerCompletions > 0, ownGap: g.LastHuntGap > 0}
+			g.SaleQuote = w.surplusCoveringFare(e, g.Need)
+		}
+	}
 }
 
 type residentLedgerScriptFact struct {
@@ -349,7 +421,7 @@ func (w *World) residentLedgerPlanFacts(e *entity, l *residentWorkLedger, rankin
 		}
 		scripts = append(scripts, b.Bid.Script)
 		if target, gap := b.goldGap(e.char.Gold); gap > 0 {
-			facts.GoldGaps = append(facts.GoldGaps, residentLedgerGoldFact{Work: b.Key, Need: target, Shortfall: gap, Forage: slices.ContainsFunc(ranking[:], func(b residentBid) bool {
+			facts.GoldGaps = append(facts.GoldGaps, residentLedgerGoldFact{LastHuntGap: b.lastHuntGap, Work: b.Key, Need: target, Shortfall: gap, Forage: slices.ContainsFunc(ranking[:], func(b residentBid) bool {
 				return b.Goal == "forage" && w.residentLedgerPlanBidAllowed(e, b, ranking[0], state)
 			})})
 		}
@@ -475,13 +547,13 @@ func (w *World) applyResidentLedgerSupply(e *entity, l *residentWorkLedger, offe
 			})
 		w.registerResidentSupplyExperience(current.attempt, started)
 		if started {
-			stats.Dispatched++
+			stats.recordDispatch("buy")
 			return true
 		}
 	} else if r.kind == remedyWithdraw && l.planner.withdrawal == nil {
 		l.planner.withdrawal = &ledgerWithdrawal{offer: current, gap: ledgerGapOf(b), intent: e.aiActor.resident.intent, until: w.now().Add(90 * time.Second), level: e.char.Level, trans: e.char.Trans}
 		if w.stepLedgerWithdrawal(e, l) {
-			stats.Dispatched++
+			stats.recordDispatch("withdraw")
 			return true
 		}
 	}

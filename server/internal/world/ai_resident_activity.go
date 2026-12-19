@@ -174,19 +174,49 @@ var residentActivities = func() []activities.Plan {
 	if err != nil {
 		panic(err)
 	}
-	var fire, rescue *activities.Plan
+	var fire, rescue, salt, kuga, wind, princess *activities.Plan
 	for i := range plans {
 		switch plans[i].ID {
+		case heroWindStonePlan:
+			wind = &plans[i]
+		case princessTraining:
+			princess = &plans[i]
+		case saltPlan:
+			salt = &plans[i]
+		case kugaPlan:
+			kuga = &plans[i]
 		case heroFireStonePlan:
 			fire = &plans[i]
 		case heroIslandRescuePlan:
 			rescue = &plans[i]
 		}
 	}
+	// Share only the verified walk from the earth city to Eden.
+	if salt != nil && kuga != nil {
+		for _, stage := range salt.Stage {
+			if stage.Phase != "submit" {
+				continue
+			}
+			for _, r := range stage.Travel {
+				switch r.Floor {
+				case 7112, 7100, 708, 701, 60004, 60003, 700:
+					kuga.Travel = append(kuga.Travel, r)
+				}
+			}
+		}
+	}
 	if fire != nil && rescue != nil {
 		fire.Travel = append(fire.Travel, rescue.Travel...)
 	}
-	return plans
+	// The same Abu and undersea entrances are used to train Kamei.
+	if wind != nil && princess != nil {
+		for _, r := range wind.Travel {
+			if r.Action == "walk" && (r.Floor == 100 && (r.To == 10001 || r.To == 31401) || r.Floor == 10001 && r.To == 100 || r.Floor == 31401 && r.To == 100) {
+				princess.Travel = append(princess.Travel, r)
+			}
+		}
+	}
+	return append(plans, kugaVisitPlan)
 }()
 
 func residentCanRunActivityWithParty(e *entity, id string) bool {
@@ -367,6 +397,11 @@ func (w *World) tryResidentActivityScript(e *entity, program *activities.Script,
 			}
 		}
 		w.startResidentScript(e, program)
+		// Keep the veteran selected between practice areas. Adaptive selection
+		// must not adopt the recruit as the new default mid-route.
+		if id == princessTraining {
+			r.script.battleChosen = true
+		}
 		if pair != nil {
 			r.script.bindCavePets(pair)
 		}
@@ -580,6 +615,32 @@ func (w *World) residentActivityStep(e *entity, plan activities.Plan) (activitie
 }
 
 func (w *World) nativeActivityComplete(e *entity, plan activities.Plan) bool {
+	if plan.ID == kugaVisitID {
+		if e.eventDone(105) {
+			return true
+		}
+		if isResident(e) {
+			if run := e.aiActor.resident.script; run != nil && run.activityID == kugaVisitID {
+				for _, id := range []int{99, 100, 101, 102, 104} {
+					if e.eventDone(id) && !hasFlag(run.entryEvents, id) || e.eventNow(id) && !hasFlag(run.entryActive, id) {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	if plan.ID == princessTraining {
+		_, pet := activityPracticePet(e, 1893)
+		return e.eventDone(116) || (e.eventDone(124) && e.eventNow(116) && pet != nil && pet.TempNo == 946 &&
+			pet.PrincessRecipient != 0 && pet.PrincessRecipient == e.char.ID && pet.Level >= 50)
+	}
+	if plan.ID == krakenPlan && e.eventNow(89) {
+		return true
+	}
+	if plan.ID == kugaPlan && e.eventNow(99) {
+		return true
+	}
 	if plan.CompletionFloor > 0 {
 		return e.floor == plan.CompletionFloor
 	}
@@ -590,6 +651,9 @@ func (w *World) nativeActivityComplete(e *entity, plan activities.Plan) bool {
 }
 
 func (w *World) nativeActivityStep(e *entity, plan activities.Plan) (activities.Step, bool) {
+	if plan.ID == kugaVisitID {
+		return w.kugaVisitStep(e)
+	}
 	step, ok := w.nativeActivityStepWithSubplan(e, plan, true)
 	if !ok && plan.ID == "dark-cave-entry" {
 		return w.petCaveTravel(e)
@@ -597,7 +661,17 @@ func (w *World) nativeActivityStep(e *entity, plan activities.Plan) (activities.
 	return step, ok
 }
 
-func (w *World) checkResidentHekiseiDeparture(e *entity, plan activities.Plan, step activities.Step) activities.Step {
+func (w *World) checkResidentCaveDeparture(e *entity, plan activities.Plan, step activities.Step) activities.Step {
+	// After acceptance, the Phoenix flight can look ready even though
+	// the hand-in flight is still missing. Check while still at the vendor,
+	// both during planning and immediately before consuming the first ticket.
+	if plan.ID == "shinku-cave" && isResident(e) && e.floor == fishingVillage && e.eventNow(plan.Event) && step.Phase == "collect" &&
+		step.Blocked == "" && step.Target.Action == "feather" && step.Target.To == 3300 &&
+		!w.automaticWarpBlocked(e) && !residentHasFreight(e) && w.residentQuestFeatherCount(e, "feather:30502") == 0 {
+		step.Lack = &activities.ContractItem{Name: "feather:30502"}
+		step.Blocked = "前往乌鲁力村前，先备好交付不死鸟羽毛所需的地图 30502 羽毛"
+		return step
+	}
 	if plan.ID != "hekisei-cave" || step.Phase != "accept" || step.Target.Action != "feather" || step.Target.To != plan.StartFeather {
 		return step
 	}
@@ -695,6 +769,10 @@ func (w *World) nativeActivityStepWithSubplan(e *entity, plan activities.Plan, a
 			return w.residentScriptApproach(e, target, routes)
 		}
 	}
+	// Only the two reviewed walks. Do not start a separate journey to reach the mine.
+	if plan.ID == saltPlan || plan.ID == kugaPlan || lovePlan(plan.ID) || princessScript(plan.ID) != nil {
+		state.Approach = nil
+	}
 	if plan.ID == foobaPlan && !w.hasItem(e, 2447) && w.countItem(e, 2446) < 10 {
 		// Only the reviewed approach to Dodo, never another village's travel graph.
 		state.Approach = nil
@@ -710,6 +788,20 @@ func (w *World) nativeActivityStepWithSubplan(e *entity, plan activities.Plan, a
 		state.Approach = nil
 	}
 	step, ok := plan.Next(state)
+	if ok && princessScript(plan.ID) != nil && step.Blocked == "" {
+		step.Blocked = w.princessGap(e, step)
+	}
+	if ok && lovePlan(plan.ID) && step.Blocked == "" {
+		step.Blocked = w.loveGap(e, plan)
+	}
+	if ok && plan.ID == krakenPlan && step.Blocked == "" {
+		if !krakenEligible(e) || w.residentActivityNPC(step.Target) == nil {
+			step.Blocked = "请核对副园长巴克和小水怪任务进度"
+		}
+	}
+	if ok && plan.ID == kugaPlan && step.Blocked == "" {
+		step.Blocked = w.kugaGap(e, plan)
+	}
 	if ok && plan.ID == marlonFlightID && step.Blocked == "" {
 		step.Blocked = w.marlonFlightGap(e)
 	}
@@ -776,7 +868,7 @@ func (w *World) nativeActivityStepWithSubplan(e *entity, plan activities.Plan, a
 		}
 	}
 	if ok && e.aiActor != nil && step.Blocked == "" {
-		step = w.checkResidentHekiseiDeparture(e, plan, step)
+		step = w.checkResidentCaveDeparture(e, plan, step)
 	}
 	if ok && plan.ID == "compass-guardians" && step.Blocked == "" && step.Target.Action == "gate" {
 		// The native password gate removes all copies of each required gem.
@@ -1031,7 +1123,7 @@ func (w *World) makeAdultRiteBagSpace(e *entity, step activities.Step) bool {
 			x, y := e.x+delta[0], e.y+delta[1]
 			next := *e
 			next.x, next.y = x, y
-			if !w.residentWalkable(e, x, y) {
+			if !w.residentCanStep(e, x, y) {
 				continue
 			}
 			if _, _, ok := w.dropTile(&next, false, "item", "gold"); ok {
@@ -1068,7 +1160,7 @@ func (w *World) executeResidentActivity(e *entity, plan activities.Plan, step ac
 	label := step.Plan + " · " + step.Task
 	e.aiActor.goal = label
 	if r.script != nil && route.PracticePet == 0 && r.script.practice.restore(w, e) {
-		r.script.battleChosen = false
+		r.script.battleChosen = plan.ID == princessTraining
 	}
 	if route.Action == "encounter" {
 		if !w.activityEncounterEnabled(e, route) {
@@ -1083,7 +1175,7 @@ func (w *World) executeResidentActivity(e *entity, plan activities.Plan, step ac
 		}
 		if route.PracticePet > 0 && !w.atActivityPractice(e, route.Encounter) {
 			if practice != nil && practice.restore(w, e) {
-				r.script.battleChosen = false
+				r.script.battleChosen = plan.ID == princessTraining
 			}
 		} else if route.PracticePet > 0 {
 			if ready, reason := w.prepareActivityPracticePet(e, route.PracticePet, practice); !ready {
@@ -1148,7 +1240,7 @@ func (w *World) executeResidentActivity(e *entity, plan activities.Plan, step ac
 	}
 	if route.Action == "feather" {
 		// Recheck the inventory in case a quest item arrived after planning.
-		if safe := w.protectPlayerQuestFeather(e, w.checkResidentHekiseiDeparture(e, plan, step)); safe.Blocked != "" {
+		if safe := w.protectPlayerQuestFeather(e, w.checkResidentCaveDeparture(e, plan, step)); safe.Blocked != "" {
 			w.residentActivityBlocked(e, step, safe.Blocked)
 			return false
 		}
@@ -1186,12 +1278,17 @@ func (w *World) executeResidentActivity(e *entity, plan activities.Plan, step ac
 			e.aiActor.nextStep = e.aiActor.pacedStep
 		}
 		warp, ok := w.game.WarpAt(route.Floor, x, y)
-		if !ok || warp.ToFloor != route.To || warp.Free != "" {
+		if !ok || !w.waypointExit(e, warp, activityWalkGoal(plan.ID, route)) {
 			w.residentActivityBlocked(e, step, "原生入口不存在、落点改变或需要另行确认")
 			return false
 		}
 		goal := w.residentActivityWaypoint(e, step)
-		w.walkResidentWorkflowEntrance(e, plan, step, goal)
+		if goal.kuga || goal.love || goal.princess {
+			// Never teach a conditional portal as a reusable fixed shortcut.
+			w.walkAIResident(e, goal)
+		} else {
+			w.walkResidentWorkflowEntrance(e, plan, step, goal)
+		}
 		if w.now().Before(e.aiActor.nextStep) && !e.aiActor.nextStep.Equal(e.aiActor.pacedStep) {
 			if len(route.Checkpoints) > 0 {
 				// A retreat can bring the resident back to the same map with
@@ -1408,6 +1505,20 @@ func (w *World) executeResidentActivity(e *entity, plan activities.Plan, step ac
 	r.nextPetQuest = w.now().Add(2 * time.Second)
 	result := e.captureResidentNPC()
 	result.handIn = residentActivityHandIn(e, plan, step)
+	if plan.ID == princessKidd {
+		result.handIn = princessCandidate(e)
+	}
+	if plan.ID == kugaVisitID {
+		visit, ok := w.kugaVisitAt(e)
+		if !ok || w.residentActivityNPC(visit.route()) != n {
+			e.residentNPC = nil
+			return false
+		}
+		result.kuga = &visit
+		if visit.event == 99 || visit.event == 102 {
+			result.handIn = residentKugaPet(e, visit.event == 102)
+		}
+	}
 	defer func() {
 		e.residentNPC = nil
 		e.window = nil
@@ -1447,7 +1558,7 @@ func (w *World) executeResidentActivity(e *entity, plan activities.Plan, step ac
 			}
 		}
 	}
-	if plan.ID == foobaPlan && route.Action == "exchange" && route.Keyword != "" {
+	if (plan.ID == foobaPlan || lovePlan(plan.ID)) && route.Action == "exchange" && route.Keyword != "" {
 		w.face(e, n)
 		w.exchangeTalk(e, n, route.Keyword)
 	} else if route.Action == "gate" && route.Keyword != "" {
@@ -1700,7 +1811,7 @@ func activityReply(step activities.Step, event int, win *npcWindow) int {
 
 func (w *World) residentActivityWaypoint(e *entity, step activities.Step) aiWaypoint {
 	r, route := e.aiActor.resident, step.Target
-	exit := aiWaypoint{x: route.At[0], y: route.At[1], exitFloor: route.To}
+	exit := activityWalkGoal(step.PlanID, route)
 	if len(route.Checkpoints) == 0 {
 		return exit
 	}

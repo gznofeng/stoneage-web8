@@ -190,9 +190,11 @@ function saProgress(now) {
     this.petMenuAt = now;
     const s = pet.info.skills.find((x) => x.slot === this.petSkill);`)
 	// Backport BattleScreen.myPet to the shipped client. Leave the pet roster intact.
-	if !bytes.Contains(battle, []byte(`info.skills.some(s => s.name === "浴血狂袭")`)) {
-		battle = replaceClientScript(battle, `    return { a, info };`, `    if (a.hp > a.f.maxHp / 2 && info.skills.some(s => s.name === "浴血狂袭")) {
-      const skills = info.skills.map(s => s.name === "浴血狂袭" ? { ...s, field: FIELD_MAP, target: T_NONE } : s);
+	if !bytes.Contains(battle, []byte(`info.skills.some(blocked)`)) {
+		battle = replaceClientScript(battle, `    return { a, info };`, `    const wolf = a.f.sprite === 101428 || a.f.sprite === 104109;
+    const blocked = (s) => (wolf && s.id === 600) || (a.hp > a.f.maxHp / 2 && s.name === "浴血狂袭");
+    if (info.skills.some(blocked)) {
+      const skills = info.skills.map(s => blocked(s) ? { ...s, field: FIELD_MAP, target: T_NONE } : s);
       return { a, info: { ...info, skills } };
     }
     return { a, info };`)
@@ -300,6 +302,21 @@ const ITEM_FLAG`,
   }`,
 		`  let done = false;`, `  let done = onlyPet;`,
 		`const captureTarget = s.capture && c.capturePlace ?`, `const captureTarget = !onlyPet && s.capture && c.capturePlace ?`)
+	// v0.2.3 predates Field.canStep. Generated clients already check the
+	// same edge during input, fallback pathfinding and encounter selection.
+	if patched := replaceClientScript(fieldBase,
+		`export class Field {`, `export class Field {
+  canStep(x, y, nx, ny) {
+    return this.canEnter(nx, ny) && (x === nx || y === ny ||
+      (this.walk[y * this.width + nx] >= 2 && this.walk[ny * this.width + x] >= 2));
+  }`,
+		`if (!this.canEnter(nx, ny)) {`, `if (!this.canStep(s.x, s.y, nx, ny)) {`,
+		`if (prev.has(nk) || !this.canEnter(nx, ny)) continue;`, `if (prev.has(nk) || !this.canStep(x, y, nx, ny)) continue;`); patched != nil {
+		fieldBase = patched
+		if encounter := replaceClientScript(main, `if (f.plainWalkable(nx, ny))`, `if (f.plainWalkable(nx, ny) && f.canStep(e.x, e.y, nx, ny))`); encounter != nil {
+			main = encounter
+		}
+	}
 	main = patchBattleReport(main)
 	main = patchBattleDone(main)
 	main, battle, smart = patchFieldAssist(main, battle, smart)

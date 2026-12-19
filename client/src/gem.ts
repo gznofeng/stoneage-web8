@@ -20,6 +20,10 @@ export const CHAT_POS: [number, number] = [778, 473];
 export const FEATHER_POS: [number, number] = [778, 373];
 export const SHOP_POS: [number, number] = [778, 423];
 export const DEPOT_POS: [number, number] = [728, 223];
+/** 功能菜单总按钮（图标用旅行包裹 item 1986 的 16071，与仓库同图）：点开/收起面板（仓库、融合材料、商城）。 */
+export const MENU_POS: [number, number] = [778, 323];
+/** 面板里三项的位置（总按钮左侧竖排）：仓库、融合材料、商城。 */
+const PANEL_POS: [number, number][] = [[722, 273], [722, 323], [722, 373]];
 
 class GemButton {
   private feather: HTMLCanvasElement | null = null;
@@ -27,6 +31,7 @@ class GemButton {
   private chat: HTMLCanvasElement | null = null;
   private fusion: HTMLCanvasElement | null = null;
   private depot: HTMLCanvasElement | null = null;
+  private menuOpen = false;
   private gemOn: HTMLCanvasElement | null = null;
   private gemOff: HTMLCanvasElement | null = null;
   private autoOn: HTMLCanvasElement | null = null;
@@ -81,6 +86,28 @@ class GemButton {
   fusionFrame(ui: Ui, cx: number, cy: number, id: string): boolean { return this.button(ui, this.fusion, cx, cy, id); }
   /** 仓库（旅行包裹）：返回这一帧有没有被点下 */
   depotFrame(ui: Ui, cx: number, cy: number, id: string): boolean { return this.button(ui, this.depot, cx, cy, id); }
+
+  /** 功能菜单总按钮：点一下切换面板的展开/收起；返回这一帧有没有被点下 */
+  menuButton(ui: Ui, cx: number, cy: number, id: string): boolean {
+    const clicked = this.button(ui, this.depot, cx, cy, id);
+    if (clicked) this.menuOpen = !this.menuOpen;
+    return clicked;
+  }
+  /** 面板是否展开 */
+  get menuShown(): boolean { return this.menuOpen; }
+  /** 收起面板 */
+  closeMenu() { this.menuOpen = false; }
+  /** 画展开面板（仓库 / 融合材料 / 商城，总按钮左侧竖排），返回点中的项（选中后自动收起） */
+  menuFrame(ui: Ui): "depot" | "fusion" | "shop" | null {
+    if (!this.menuOpen) return null;
+    ui.box(PANEL_POS[0][0] - 28, PANEL_POS[0][1] - 26, PANEL_POS[0][0] + 26, PANEL_POS[2][1] + 26, "rgba(0,0,0,0.55)", true);
+    let picked: "depot" | "fusion" | "shop" | null = null;
+    if (this.button(ui, this.depot, PANEL_POS[0][0], PANEL_POS[0][1], "gem-menu-depot")) picked = "depot";
+    if (this.button(ui, this.fusion, PANEL_POS[1][0], PANEL_POS[1][1], "gem-menu-fusion")) picked = "fusion";
+    if (this.button(ui, this.shop, PANEL_POS[2][0], PANEL_POS[2][1], "gem-menu-shop")) picked = "shop";
+    if (picked) this.menuOpen = false;
+    return picked;
+  }
 
   /** 商城图标（礼盒礼包图 24307） */
   shopIcon(): HTMLCanvasElement | null { return this.shop; }

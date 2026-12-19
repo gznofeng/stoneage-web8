@@ -23,6 +23,7 @@ export interface AiSettings {
   magic: boolean;      // 智能判断时攻击精灵也算进候选
   capture: boolean;    // 自动抓宠（只抓 1 级的，没有就逃跑）
   meat: boolean;       // 战斗结束时把肉丢掉
+  dropJunk: boolean;   // 战斗结束时丢掉材料：除装备、骑宠证书与能双击使用的道具外全丢
   first: AiAction;     // 人物：第一回合
   then: AiAction;      // 人物：之后每回合
   petFirst: AiAction;  // 宠物：第一回合
@@ -31,8 +32,11 @@ export interface AiSettings {
 
 export const AUTO: AiAction = { kind: "auto", name: "", target: "auto" };
 
+// 骑宠证书的名字特征（庄园骑乘证明、备用骑证等，大多没有 UseFunc，客户端 usable 判不出来）
+export const RIDE_CERT = /骑乘证|骑宠证|骑乘学习|骑证|备用证|骑乘封印珠|封印珠/;
+
 export function defaultAi(): AiSettings {
-  return { v: 2, healAt: 30, escape: true, magic: true, capture: false, meat: false,
+  return { v: 2, healAt: 30, escape: true, magic: true, capture: false, meat: false, dropJunk: false,
     first: { ...AUTO }, then: { ...AUTO }, petFirst: { ...AUTO }, petThen: { ...AUTO } };
 }
 
@@ -52,7 +56,8 @@ export function loadAi(name: string): AiSettings {
       const n = (v: unknown, def: number) => typeof v === "number" && v >= 0 && v <= 100 ? Math.round(v / 5) * 5 : def;
       const b = (v: unknown, def: boolean) => typeof v === "boolean" ? v : def;
       return { v: 2, healAt: n(s.healAt, d.healAt), escape: b(s.escape, d.escape), magic: b(s.magic, d.magic), capture: b(s.capture, d.capture),
-        meat: b(s.meat, d.meat), first: action(s.first), then: action(s.then), petFirst: action(s.petFirst), petThen: action(s.petThen) };
+        meat: b(s.meat, d.meat), dropJunk: b(s.dropJunk, d.dropJunk),
+        first: action(s.first), then: action(s.then), petFirst: action(s.petFirst), petThen: action(s.petThen) };
     }
     // 旧格式（原版的 method / target / limit / other）：留下数值与开关，行动计划用预设
     if (Array.isArray(s.limit) && Array.isArray(s.other)) {

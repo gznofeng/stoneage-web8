@@ -163,6 +163,10 @@ func TestResidentBBSPassingPlanner(t *testing.T) {
 	checkPassingPlanner(t, passingScenario{withdraw: true})
 }
 
+func TestResidentBBSPassingPlannerKeep(t *testing.T) {
+	checkPassingPlanner(t, passingScenario{keep: true})
+}
+
 func TestResidentBBSPassingPlannerDispatch(t *testing.T) {
 	t.Run("quoted-sale", func(t *testing.T) { checkPassingPlanner(t, passingScenario{limitSale: true}) })
 	t.Run("window-deadline", func(t *testing.T) { checkPassingPlanner(t, passingScenario{limitSale: true, deadline: true}) })
@@ -170,13 +174,16 @@ func TestResidentBBSPassingPlannerDispatch(t *testing.T) {
 	t.Run("extra-junk", func(t *testing.T) { checkPassingPlanner(t, passingScenario{}) })
 }
 
-type passingScenario struct{ withdraw, limitSale, deadline, autonomous, adopted bool }
+type passingScenario struct{ withdraw, limitSale, deadline, autonomous, adopted, keep bool }
 
 func checkPassingPlanner(t *testing.T, scenario passingScenario) {
 	t.Helper()
 	w, _, _ := setup(t)
 	model := ledgerPlannerTestModel{input: make(chan actorObservation, 1), reply: `{"goal":"action/training/sell-junk"}`}
 	var e *entity
+	if scenario.keep {
+		model.reply = `{"goal":"keep"}`
+	}
 	var original *ResidentBBSPost
 	var routeID string
 	w.Do(func() {
@@ -253,24 +260,36 @@ func checkPassingPlanner(t *testing.T, scenario passingScenario) {
 	w.Do(func() {
 		stats := &w.aiActors.workLedgerStats.Model
 		r := e.aiActor.resident
+		want := ledgerForumTrainingStats{Sale: ledgerTrainingStages{Offers: 1}}
+		if scenario.keep {
+			if w.stepResidentLedgerPlanner(e) || stats.Kept != 1 || stats.ForumTraining != want || r.sharedAssist != nil {
+				t.Errorf("keep credited a sale: %+v", stats.ForumTraining)
+			}
+			return
+		}
+		want.Sale.Replies++
+		if stats.ForumTraining != want {
+			t.Errorf("before revalidation: %+v", stats.ForumTraining)
+		}
 		if scenario.withdraw {
 			if scenario.adopted {
 				original.Readers["private-reader"] = ResidentBBSResultPoor
 			} else {
 				original.CrossChecks = nil
 			}
-			if w.stepResidentLedgerPlanner(e) || stats.StaleAfterCallback.TrainingQuote != 1 || w.freeBagSlots(e) != 0 || r.sharedAssist != nil {
+			if w.stepResidentLedgerPlanner(e) || stats.StaleAfterCallback.TrainingQuote != 1 || stats.ForumTraining != want || w.freeBagSlots(e) != 0 || r.sharedAssist != nil {
 				t.Error("old advice dispatched after evidence changed")
 			}
 			return
 		}
-		if !w.stepResidentLedgerPlanner(e) || stats.TrainingPreparations != 1 || stats.TrainingRouteStarts != 0 ||
+		want.Sale.Dispatched++
+		if !w.stepResidentLedgerPlanner(e) || stats.ForumTraining != want || stats.TrainingPreparations != 1 || stats.TrainingRouteStarts != 0 ||
 			r.sharedAssist == nil || slots <= 0 || w.freeBagSlots(e) != 0 {
 			t.Errorf("expected only a sale dispatch: slots=%d stats=%+v", slots, stats)
 			return
 		}
 		runResidentSupply(t, w, e)
-		if w.freeBagSlots(e) != slots || stats.TrainingRouteStarts != 0 {
+		if w.freeBagSlots(e) != slots || stats.TrainingRouteStarts != 0 || stats.ForumTraining != want {
 			t.Errorf("sale freed %d slots, expected %d, route starts=%d", w.freeBagSlots(e), slots, stats.TrainingRouteStarts)
 			return
 		}
@@ -300,7 +319,8 @@ func checkPassingPlanner(t *testing.T, scenario passingScenario) {
 		free := w.freeBagSlots(e)
 		t.Logf("sale=%d free at start=%d quote=%s active=%s starts=%d", slots, free, routeID, r.nativeRouteID, stats.TrainingRouteStarts)
 		if scenario.limitSale {
-			if free != slots || r.nativeRouteID != routeID || stats.TrainingRouteStarts != 1 {
+			want.Sale.Progressed++
+			if free != slots || r.nativeRouteID != routeID || stats.TrainingRouteStarts != 1 || stats.ForumTraining != want {
 				t.Error("expected the quoted route to start once")
 				return
 			}
@@ -417,7 +437,7 @@ func checkPassingPlanner(t *testing.T, scenario passingScenario) {
 				w.aiActors.spotDiag[spotMeasured] != 1 || stats.TrainingRouteStarts != 1 {
 				t.Errorf("expected one measured window at the quoted destination: sample=%+v diag=%v", sample, w.aiActors.spotDiag)
 			}
-		} else if free <= slots || r.nativeRouteID == "" || r.nativeRouteID == routeID || stats.TrainingRouteStarts != 0 {
+		} else if stats.ForumTraining != want || free <= slots || r.nativeRouteID == "" || r.nativeRouteID == routeID || stats.TrainingRouteStarts != 0 {
 			t.Error("expected additional sales and a different route without credit for the quote")
 		}
 	})
@@ -961,6 +981,129 @@ func TestResidentBBSPoorTrialsChangeSpotChoice(t *testing.T) {
 		p.Readers["second"] = ResidentBBSResultGood
 		if anchor, area, found := w.betterResidentTrainingSpot(e, trial); !found || area != there.Index || anchor != target {
 			t.Fatal("failed to choose reachable alternative after correction")
+		}
+	})
+}
+
+// An ineligible recent report must not hide an independent report still
+// within the freshness window. Personal bonuses are never compared.
+func TestResidentBBSEarlierReport(t *testing.T) {
+	for _, mode := range []string{"own", "adopted", "checked", "full", "expired", "other-pace", "acting"} {
+		t.Run(mode, func(t *testing.T) {
+			w, _, _ := setup(t)
+			w.Do(func() {
+				residents, now := bbsResidents(t, w, 2, true)
+				witness, reader := residents[0], residents[1]
+				witness.char.Level, reader.char.Level = 54, 54
+				route := residentNativeRouteByID("giiru-danna-training")
+				d := route.Destination
+				post := func(score float64) *ResidentBBSPost { return bbsTrainingPost(w, d.Floor, d.Encounter, 0, 0, 54, score) }
+				oldest := post(1)
+				*now = now.Add(residentBBSDedupe + time.Minute)
+				earlier := post(4)
+				earlier.Author = "independent"
+				earlier.Training.XPPerMinute = 2000
+				*now = now.Add(residentBBSDedupe + time.Minute)
+				latest := post(2)
+				key := witness.aiActor.key
+				latest.Author = key
+				skip := false
+				switch mode {
+				case "adopted":
+					latest.Author = "other"
+					latest.Readers = map[string]string{key: ResidentBBSResultGood}
+				case "checked":
+					latest.Author = "other"
+					latest.CrossChecks = map[string]string{key: "lower"}
+				case "full":
+					latest.Author = "other"
+					latest.CrossChecks = map[string]string{}
+					for i := 0; i < residentBBSRing; i++ {
+						latest.CrossChecks[string(rune('一'+i))] = "close"
+					}
+				case "expired":
+					*now = now.Add(residentBBSFresh - residentBBSDedupe)
+					skip = true
+				case "other-pace":
+					earlier.Training.Pace = 2
+					oldest.Training.Pace = 2
+					skip = true
+				case "acting":
+					w.markResidentBBSCandidate(witness, d.Floor, d.Encounter, earlier.ID)
+					skip = true
+				}
+				*now = now.Add(10 * time.Minute)
+				tally := residentBBSTally{first: now.Add(-6 * time.Minute), pace: 1, floor: d.Floor, area: d.Encounter, levelMin: 54, levelMax: 54, party: 1, minutes: 6, baseXP: 1200, xp: 1200}
+				before := len(latest.CrossChecks)
+				w.crossCheckTraining(witness, &tally, *now)
+				w.crossCheckTraining(witness, &tally, *now)
+				if len(oldest.CrossChecks) != 0 || len(latest.CrossChecks) != before || earlier.Adopted != 0 || earlier.Points != 0 || len(earlier.Votes) != 0 || w.aiActors.workLedgerStats.Model.Calls != 0 {
+					t.Error("multiple updates or unintended side effect")
+				}
+				if skip {
+					if tally.checked || len(earlier.CrossChecks) != 0 {
+						t.Error("ineligible evidence")
+					}
+					return
+				}
+				if !tally.checked || earlier.CrossChecks[key] != "close" {
+					t.Error("missed earlier comparable report")
+					return
+				}
+				var q residentTrainingQuote
+				w.trainingCrossChecks(reader, &q, route)
+				if q.forumPost != earlier.ID || !strings.Contains(q.fact.Forum, "原帖每分钟 200.0") || !strings.Contains(q.fact.Forum, "一半到两倍之间 1 人") || strings.Contains(q.fact.Forum, "2000") || strings.Contains(q.fact.Forum, key) {
+					t.Errorf("unexpected evidence %q", q.fact.Forum)
+				}
+			})
+			if w.Panics() != 0 {
+				t.Fatal("world panic")
+			}
+		})
+	}
+}
+
+func TestResidentBBSAdoptionLevelBand(t *testing.T) {
+	w, _, _ := setup(t)
+	w.Do(func() {
+		actors, now := bbsResidents(t, w, 4, true)
+		route := residentNativeRouteByID("giiru-danna-training")
+		d := route.Destination
+		p := bbsTrainingPost(w, d.Floor, d.Encounter, 0, 0, 54, 5)
+		reader := actors[0]
+		reader.char.Level = 54
+		*now = now.Add(time.Minute)
+		for _, e := range actors[1:] {
+			e.char.Level = 57 // Two levels above the original 53-55 range.
+			if candidate, ok := w.residentBBSTrainingIntel(e, d.Floor, d.Encounter); !ok || candidate != p {
+				t.Fatal("missing eligible post")
+			}
+			w.markResidentBBSCandidate(e, d.Floor, d.Encounter, p.ID)
+		}
+		*now = now.Add(3 * time.Minute)
+		trial := bbsWindow(d.Encounter, 57, 90)
+		trial.floor, trial.started = d.Floor, now.Add(-3*time.Minute)
+		trial.xp = 10 * trial.baseXP
+		trial.bounds = bbsConditions{low: 57, high: 57, speed: 1}
+		prior := actors[1].aiActor.key
+		p.CrossChecks = map[string]string{prior: "close"}
+		out := trial
+		out.level, out.unsafe = 59, true
+		actors[1].char.Level = 59
+		w.adoptResidentBBSTraining(actors[1], out)
+		out = trial
+		out.bounds.low = 50
+		w.adoptResidentBBSTraining(actors[2], out)
+		var q residentTrainingQuote
+		w.trainingCrossChecks(reader, &q, route)
+		if p.Adopted != 0 || p.Failed != 0 || p.Poor != 0 || p.CrossChecks[prior] != "close" || strings.Contains(q.fact.Forum, "采信实测") || !strings.Contains(q.fact.Forum, "一半到两倍之间 1 人") {
+			t.Errorf("out-of-band trial changed evidence: %d adopted, %s", p.Adopted, q.fact.Forum)
+		}
+		w.adoptResidentBBSTraining(actors[3], trial)
+		q = residentTrainingQuote{}
+		w.trainingCrossChecks(reader, &q, route)
+		if p.Adopted != 1 || p.Poor != 1 || !strings.Contains(q.fact.Forum, "不足一半 1 人") || !strings.Contains(q.fact.Forum, "遇险 0 人") {
+			t.Errorf("lost comparable base rate at level boundary: %s", q.fact.Forum)
 		}
 	})
 }

@@ -756,7 +756,7 @@ func (w *World) BattlePetCommand(charID, skill, target int) {
 			// GMSV char.c ('o' status) masks both skills named 浴血狂袭
 			// above half HP. Check when accepting the order, before turn damage.
 			if s := pf.Skills[skill]; s != nil && (s.Field == 0 || s.Field == 1) &&
-				(s.Name != "浴血狂袭" || pf.HP <= pf.MaxHP/2) {
+				(s.Name != "浴血狂袭" || pf.HP <= pf.MaxHP/2) && (s.ID != 600 || !pf.WolfForm()) {
 				c = battle.Command{Kind: battle.Attack, Target: target, Skill: s}
 			}
 		}
@@ -1175,7 +1175,7 @@ func (w *World) endMember(e *entity, win int) string {
 			}
 		}
 		c.Gold = min(maxGold(c.Trans), c.Gold+w.Rules.BattleGold)
-		w.noteHuntFunding(e, hunt, true)
+		w.noteHuntFunding(e, hunt, goldBefore, true)
 	}
 	levelBeforeFight := c.Level
 	c.HP, c.MP = p.HP, p.MP
@@ -1647,7 +1647,7 @@ func (w *World) saveProgress(e *entity) {
 	if e.residentNPC != nil && e.residentNPC.marlon != nil {
 		return
 	}
-	if e.inTransmigration {
+	if e.inTransmigration || e.savingFollowTalk {
 		return
 	}
 	if e.aiActor != nil {

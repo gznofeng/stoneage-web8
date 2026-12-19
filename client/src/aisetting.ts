@@ -242,6 +242,8 @@ export class AiWindow {
       "只抓 1 级的敌人（原版规则）：有就捕捉，宠物对它用\"手下留情\"，场上没有 1 级的就逃跑。", () => { s.capture = !s.capture; this.save(); });
     ry += this.toggleRow(x, ry, "ai-meat", "自动丢肉", s.meat,
       "自动 / 快速战斗结束时把道具栏里的肉都丢掉，省得占格子。", () => { s.meat = !s.meat; this.save(); });
+    ry += this.toggleRow(x, ry, "ai-junk", "自动丢弃材料", s.dropJunk,
+      "自动 / 快速战斗结束时，把道具栏里除装备、骑宠证书和能双击使用的道具以外的物品全部丢掉。", () => { s.dropJunk = !s.dropJunk; this.save(); });
     ry += this.row(x, ry, "ai-reset", "恢复预设", "全部改回预设", "把这个角色的战斗设定改回预设（自动战斗、快速战斗、自动遇敌的开关不动）。",
       () => { this.s = defaultAi(); this.save(); }, { color: FONT.AQUA });
     ry += 6;

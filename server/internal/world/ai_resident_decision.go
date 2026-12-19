@@ -223,6 +223,7 @@ type residentDecisionOption struct {
 	Training         bool `json:"training,omitempty"`
 	experienceArea   int
 	experienceTarget string
+	activity         *residentBid // exact local selection, never taken from model text
 	// run executes the option and reports whether it took effect.
 	run func(w *World, e *entity, c *residentWaitCap, now time.Time) bool
 }
@@ -397,7 +398,7 @@ func (w *World) residentDecisionOptions(e *entity, d residentTrainingDiagnosis) 
 				r := e.aiActor.resident
 				r.nextGearSupply = time.Time{}
 				if e.floor == r.circuit.villageFloor || e.floor == r.circuit.gearShopFloor {
-					return w.startResidentSupplyScript(e)
+					return w.startResidentSupply(e, true)
 				}
 				r.returning, r.training.gateLayover = true, false
 				return true
@@ -441,7 +442,7 @@ func (w *World) residentDecisionOptions(e *entity, d residentTrainingDiagnosis) 
 		bid := bid
 		opts = append(opts, residentDecisionOption{ID: residentOptionActivity + ":" + bid.Goal, Kind: residentOptionActivity,
 			Label: residentIntentName(bid.Goal) + " · " + bid.Reason, GainPerHour: 60 * max(0, bid.Rate), Risk: "low",
-			Source: "ranking", run: func(w *World, e *entity, _ *residentWaitCap, now time.Time) bool {
+			Source: "ranking", activity: &bid, run: func(w *World, e *entity, _ *residentWaitCap, now time.Time) bool {
 				if w.residentWorkBlocked(e, bid) || !w.runResidentScoredAction(e, bid) {
 					return false
 				}
@@ -660,7 +661,7 @@ func (w *World) residentDangerRetryAt(e *entity, area *data.EncountArea) (reside
 		return residentDangerRetry{}, false
 	}
 	retry.rate, retry.xph, _ = w.residentAreaGain(e, area)
-	return retry, retry.rate > 0
+	return retry, retry.rate > 0 && w.residentRetryPairFits(e, area)
 }
 
 // residentNativeRouteReaches reports a native training route from the
@@ -1258,12 +1259,18 @@ func (w *World) settleResidentDecision(e *entity, now time.Time, early bool) {
 	}
 }
 
+func (w *World) residentGateCheckpointPending(e *entity) bool {
+	r := e.aiActor.resident
+	return r.scriptCheckpoint != nil && r.script == nil && e.floor == fishingVillage &&
+		r.training.gateBounces > 0 && w.now().Before(r.training.gateRecheck)
+}
+
 // residentDecisionHasPlan reports that the resident has an active plan of its
 // own: a script, a trip home or to the clinic, a native route, a party or a
 // gathering, freight, an assist workflow, or pet practice.
 func (w *World) residentDecisionHasPlan(e *entity) bool {
 	r := e.aiActor.resident
-	return r.script != nil || r.returning || r.nativeRouteID != "" || e.party != nil || r.supportAssembly != nil ||
+	return r.script != nil || w.residentGateCheckpointPending(e) || r.returning || r.nativeRouteID != "" || e.party != nil || r.supportAssembly != nil ||
 		residentHasFreight(e) || len(r.assistWorkflow.legs) > 0 || e.assistTask != nil ||
 		r.practicePet != nil || r.abuPracticePet != nil || w.residentWorkResumePending(e)
 }
@@ -1573,7 +1580,13 @@ func (w *World) executeResidentDecision(e *entity, c *residentWaitCap, now time.
 		experience = w.beginResidentExperience(e, pending, opt, source, now)
 	}
 	previous := dp.active
+	before := e.aiActor.resident.earnGoal
 	applied := opt.run != nil && opt.run(w, e, c, now)
+	// A failed dispatch cannot commit a wait intent. Keep the fare from
+	// this synchronous rule choice without claiming the quest started.
+	if !applied && source == "rule" && pending.started.Equal(now) && opt.activity != nil {
+		w.rememberShinkuDecisionFare(e, *opt.activity, before)
+	}
 	if experience != nil && previous != nil && dp.active == previous {
 		// The new attempt owns its synchronous costs even on rejection.
 		// Shift the older baseline so neither attempt charges them twice.

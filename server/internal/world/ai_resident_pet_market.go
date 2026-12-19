@@ -83,6 +83,12 @@ func (w *World) residentPetSaleProtected(e *entity, slot int) bool {
 }
 
 func (w *World) residentPetSlotProtected(e *entity, slot int) bool {
+	if p := e.pets.Pets[slot]; isResident(e) && p != nil && p.TempNo == 946 && e.eventNow(116) && !e.eventDone(116) {
+		return true
+	}
+	if p := e.pets.Pets[slot]; isResident(e) && p != nil && p.KugaRecipient != 0 && p.KugaRecipient == e.char.ID && ((p.TempNo == 913 && !e.eventDone(99)) || (p.TempNo == 914 && !e.eventDone(102))) {
+		return true
+	}
 	// Keep both pairs through practice and until the collector's last
 	// exchange. This guard is also used for fusion and storage candidates.
 	if p := e.pets.Pets[slot]; isResident(e) && katanProspect(p) && e.eventNow(35) && !e.eventDone(35) {
@@ -331,6 +337,8 @@ func (w *World) residentPetPurchaseBlock(e *entity, offer *residentPetOffer) str
 	switch {
 	case r == nil || r.returning || r.script != nil || e.aiActor.owner != nil:
 		return "角色正在返程、执行脚本或跟队"
+	case w.rescueNeedsLastSlot(e):
+		return "留出最后一个宠位领取龙王奖励"
 	case w.shinzoNeedsLastSlot(e):
 		return "留出最后一个宠位领取玛蕾菲雅"
 	case e.pets.freeCount() < 2 && !(fusion && e.pets.freeCount() >= 1):

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"sa/server/internal/data"
 	"sa/server/internal/store"
 )
 
@@ -14,7 +15,21 @@ func TestNorth34Resident(t *testing.T)      { north34Resident(t, false, false) }
 func TestNorth34SadonResident(t *testing.T) { north34Resident(t, true, false) }
 func TestNorth34MailResident(t *testing.T)  { north34Resident(t, true, true) }
 func north34Resident(t *testing.T, onward, mail bool) {
-	for _, home := range []int{2006, 7119, 7203, 7305, 7407} {
+	north34Journey(t, onward, mail, "", 125, 2006, 7119, 7203, 7305, 7407)
+}
+
+func TestNorth34ResidentThroughFlower(t *testing.T) {
+	north34Journey(t, true, true, "", 70, 2006)
+}
+
+func TestNorth34ResidentThroughAbu(t *testing.T) {
+	for _, line := range []string{"C", "D"} {
+		t.Run(line, func(t *testing.T) { north34Journey(t, true, true, line, 70, 2006) })
+	}
+}
+
+func north34Journey(t *testing.T, onward, mail bool, line string, level int, homes ...int) {
+	for _, home := range homes {
 		t.Run(strconv.Itoa(home), func(t *testing.T) {
 			g := testWorldGame(t)
 			db, err := store.OpenSQLite(filepath.Join(t.TempDir(), "north.db"))
@@ -69,7 +84,28 @@ func north34Resident(t *testing.T, onward, mail bool) {
 				}
 			}
 			reload()
-			equipGemTraveller(t, w, e)
+			flower := level < 80
+			supply := line != ""
+			if flower {
+				equipGemTravellerAt(t, w, e, level, []int{190, 890, 1090})
+				if supply {
+					// Line C starts with a prior dragon completion. Never change branches during the journey.
+					if line == "C" {
+						e.setEventDone(17)
+					}
+					// Start with two fewer medicines to keep eight slots free after the exchange.
+					for range 2 {
+						slot := residentFreightFeatherItemSlot(e, 1507)
+						if slot < 0 {
+							t.Fatal("missing initial medicine")
+						}
+						e.inv[slot] = nil
+					}
+				}
+				e.char.SavePoints = 3
+			} else {
+				equipGemTraveller(t, w, e)
+			}
 			removeAntelopeFeather(e)
 			e.char.Elder, e.char.Hometown = -1, 1
 			if home != 2006 {
@@ -136,6 +172,29 @@ func north34Resident(t *testing.T, onward, mail bool) {
 			}
 			mineEnd(t, w, e)
 			reload()
+			if flower {
+				if w.residentHuntEquipped(e) {
+					t.Fatal("qualified for fire hunt")
+				}
+				reject := func() {
+					t.Helper()
+					if w.planMengDeparture(e).value > 0 {
+						t.Fatal("unsafe Meng trip")
+					}
+				}
+				body := e.inv[data.SlotBody]
+				e.inv[data.SlotBody] = nil
+				reject()
+				e.inv[data.SlotBody] = body
+				pet := w.petAt(e, e.pets.Battle)
+				hp := pet.HP
+				pet.HP = hp / 2
+				reject()
+				pet.HP = hp
+				e.setEventNow(69)
+				reject()
+				e.clearEvent(69)
+			}
 			if w.planMengDeparture(e).value <= 0 {
 				t.Fatalf("no trip at %d home %d free %d HP %d ready %v equipped %v", e.floor, w.elderPos(e).Floor, w.freeBagSlots(e), e.char.HP, w.residentIslandQuestReady(e), w.residentHuntEquipped(e))
 			}
@@ -207,7 +266,8 @@ func north34Resident(t *testing.T, onward, mail bool) {
 			reload()
 			finishNorthMail(t, w, e)
 			reload()
-			checkNorthMail(t, w, e, 46950)
+			fare := boolInt(flower) * 2000
+			checkNorthMail(t, w, e, 46950-fare, flower)
 			if t.Failed() || !startNorthAxe(t, w, e) {
 				return
 			}
@@ -216,7 +276,45 @@ func north34Resident(t *testing.T, onward, mail bool) {
 				return
 			}
 			reload()
-			checkNorthAxe(t, w, e, 42950)
+			checkNorthAxe(t, w, e, 42950-fare)
+			if flower {
+				now := w.now()
+				w.now = func() time.Time { return now }
+				selected := false
+				depleted, landed := false, false
+				for i := 0; i < 900 && (!e.eventDone(2) || e.aiActor.resident.script != nil); i++ {
+					now = now.Add(time.Second)
+					e.stepTokens = StepBurst
+					e.aiActor.nextStep, e.aiActor.pacedStep = now.Add(residentStepGap), now.Add(residentStepGap)
+					w.stepAIResident(e)
+					selected = selected || residentSelectedBid(e.aiActor.resident.intent).Quest == flowerDeparture
+					if e.floor == 1000 && e.eventDone(2) && w.countItem(e, 2415) == 1 {
+						landed = true
+						if !supply {
+							// Preserve the original save boundary before the activity wraps up.
+							reload()
+							if e.floor != 1000 || !e.eventDone(2) || w.countItem(e, 2415) != 1 || w.hasItem(e, 2414) || w.hasItem(e, 13061) || e.char.Gold != 40950 || !w.hasItem(e, 2448) || w.planFlowerDeparture(e).value > 0 || !selected {
+								t.Fatal("lost flower in Sa")
+							}
+							return
+						}
+					}
+					// Simulate MP depletion only once, after accepting the job and flying to Sa.
+					if supply && !depleted && e.floor == 1000 && e.eventNow(2) && !e.eventDone(2) {
+						depleted = true
+						e.char.MP = 0
+					}
+				}
+				if !landed || !selected || !e.eventDone(2) || e.aiActor.resident.script != nil || depleted != supply {
+					t.Fatal("exchange", e.floor, e.aiActor.goal, residentScriptItemCounts(e))
+				}
+				reload()
+				if e.floor != 2006 || !e.eventDone(2) || w.countItem(e, 2415) != 1 || w.hasItem(e, 2414) || w.hasItem(e, 13061) || e.char.Gold != 40950 || !w.hasItem(e, 2448) || w.planFlowerDeparture(e).value > 0 {
+					t.Fatal("lost flower", e.floor, e.char.Gold, residentScriptItemCounts(e))
+				}
+				north34SpringAndTour(t, w, e, line, func() (*World, *entity) { reload(); return w, e })
+				return
+			}
 			if w.planFlowerDeparture(e).value > 0 {
 				t.Error("spent island shell")
 			}

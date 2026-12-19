@@ -10,6 +10,8 @@ import (
 // A short visit to the village item counter. Keep the original purpose,
 // never a permission to spend after the inventory or ledger has changed.
 type residentStockTrip struct {
+	ticket    *ticketStorage
+	ruriPool  string // exact storage snapshot for the fixed campaign departure
 	fare      *residentEarnGoal
 	program   *activities.Script // nil for a gate hunting trip
 	until     time.Time
@@ -19,11 +21,12 @@ type residentStockTrip struct {
 }
 
 type residentStockPlan struct {
-	clerk     *entity
-	deposit   []int
-	withdraw  []int // indices after each previous withdrawal
-	fee       int
-	purchases []residentScriptRemedy
+	ticketCost int
+	clerk      *entity
+	deposit    []int
+	withdraw   []int // indices after each previous withdrawal
+	fee        int
+	purchases  []residentScriptRemedy
 }
 
 var stockEntrance = aiWaypoint{x: 73, y: 103, exitFloor: 2009}
@@ -108,17 +111,46 @@ func (w *World) stockSpare(e *entity, keep []activities.ContractItem, departure 
 
 // Simulate the complete departure before paying for a single row.
 func (w *World) planResidentStock(e *entity, p *activities.Script) (residentStockPlan, bool) {
+	return w.planStockDeparture(e, p, "")
+}
+
+// A native departure has no script object. Reuse the same clerk, spare
+// material selection, capacity checks and per-operation repricing as scripts.
+func (w *World) planStockDeparture(e *entity, p *activities.Script, quest string) (residentStockPlan, bool) {
 	var no residentStockPlan
 	if !w.stockEligible(e) {
 		return no, false
 	}
 	req := activities.ContractRequires{}
-	if p != nil {
-		req = departureRequirements(e, p)
-		if !p.Starts(fishingVillage) || w.aiActors.scripts[p.ID] != p || w.residentItemContinuation(e, p) != nil {
+	switch quest {
+	case "ruri-cave":
+		r := e.aiActor.resident
+		if !w.aiActors.fixedLevelingCampaign || !residentCampaignProfile(e) || !e.eventDone(40) || e.eventDone(39) || e.eventNow(39) ||
+			e.inv == nil || e.pets == nil || e.aiActor.owner != nil || e.assistOffer != nil || r.spendRoom != nil || !r.gateForageUntil.IsZero() ||
+			w.residentTripCommitment(e) != "" || w.now().Before(r.nextPetQuest) || w.residentActivityCoolingAfterDeath(e, w.aiActors.activityScripts[quest]) ||
+			w.residentQuestFeatherCount(e, "feather:3400") != 0 || w.freeBagSlots(e) < 3 {
 			return no, false
 		}
-	} else if !w.residentLedgerActiveBlock(e, residentBlockGold) || w.freeBagSlots(e) >= 2 || w.Rules.EncounterRate <= 0 || w.Rules.DropRate <= 0 && w.Rules.BattleGold <= 0 {
+		req.Items = []activities.ContractItem{{Name: "feather:3400"}}
+	case "shinku-cave":
+		r := e.aiActor.resident
+		if !e.eventNow(40) || w.hasItem(e, 2706) || e.inv == nil || e.pets == nil || e.aiActor.owner != nil ||
+			w.residentQuestFeatherCount(e, "feather:3300") == 0 ||
+			e.assistOffer != nil || r.spendRoom != nil || !r.gateForageUntil.IsZero() || w.residentTripCommitment(e) != "" ||
+			w.now().Before(r.nextPetQuest) || w.residentActivityCoolingAfterDeath(e, w.aiActors.activityScripts["shinku-cave"]) {
+			return no, false
+		}
+		req.Items = []activities.ContractItem{{Name: "feather:30502"}}
+	case "":
+		if p != nil {
+			req = departureRequirements(e, p)
+			if !p.Starts(fishingVillage) || w.aiActors.scripts[p.ID] != p || w.residentItemContinuation(e, p) != nil {
+				return no, false
+			}
+		} else if !w.residentLedgerActiveBlock(e, residentBlockGold) || w.freeBagSlots(e) >= 2 || w.Rules.EncounterRate <= 0 || w.Rules.DropRate <= 0 && w.Rules.BattleGold <= 0 {
+			return no, false
+		}
+	default:
 		return no, false
 	}
 	pool := parsePool(e.char.Pool)
@@ -149,12 +181,18 @@ func (w *World) planResidentStock(e *entity, p *activities.Script) (residentStoc
 		}
 		buySlots += max(0, missing)
 	}
+	// Retrieval only. Never turn an unavailable ticket into a deposit or purchase.
+	if quest == "ruri-cave" && len(take) != 1 {
+		return no, false
+	}
 	need := max(2, req.FreeBag) + len(take) + buySlots
 	if len(take) == 0 && w.freeBagSlots(e) >= need {
 		return no, false
 	}
 	for w.freeBagSlots(&probe) < need {
-		if len(pool)+len(take)+len(plan.deposit) >= itemPoolLimit(e) {
+		// pool already excludes the items we will collect. A full
+		// counter can release one of them before accepting a deposit.
+		if len(pool)+len(plan.deposit) >= itemPoolLimit(e) {
 			return no, false
 		}
 		slot := w.stockSpare(&probe, req.Items, p)
@@ -183,7 +221,17 @@ func (w *World) planResidentStock(e *entity, p *activities.Script) (residentStoc
 	}
 	out.inv = &bag
 	out.char.Gold -= plan.fee
-	if p != nil {
+	if quest != "" {
+		activity, found := playerAssistPlan("quest:" + quest)
+		if !found {
+			return no, false
+		}
+		q, ready := w.residentQuestTravelQuote(out, activity)
+		if !ready || quest == "ruri-cave" && q.cost != 0 {
+			return no, false
+		}
+		plan.ticketCost = q.cost
+	} else if p != nil {
 		out.char.Pool = poolString(pool)
 		var ok bool
 		plan.purchases, ok = w.stockCheckout(out, p)
@@ -207,6 +255,30 @@ func (w *World) planResidentStock(e *entity, p *activities.Script) (residentStoc
 		spot, ok := w.residentForageSpot(field)
 		if !ok || (!spot.reached(field.x, field.y) && len(w.searchAIResidentPath(field, field.x, field.y, spot, 80)) == 0) {
 			return no, false
+		}
+	}
+	return plan, true
+}
+
+// Bound the visit to one decision and its original fee and withdrawal.
+// The next tick after leaving resumes that decision, not a hunting trip.
+type ticketStorage struct {
+	ranking       *[13]residentBid
+	deposits, fee int
+	withdraw      bool
+}
+
+func (w *World) shinkuStock(e *entity) (residentStockPlan, bool) {
+	if e.floor != fishingVillage || !e.eventNow(40) || e.aiActor.resident.stockTrip != nil || e.inv == nil || w.residentQuestFeatherCount(e, "feather:30502") != 0 {
+		return residentStockPlan{}, false
+	}
+	plan, ok := w.planStockDeparture(e, nil, "shinku-cave")
+	if !ok {
+		return residentStockPlan{}, false
+	}
+	if len(plan.withdraw) == 0 {
+		if offer, _, sale := w.shinkuMarket(e); sale && offer.shop != nil {
+			return residentStockPlan{}, false
 		}
 	}
 	return plan, true
@@ -246,6 +318,12 @@ func (w *World) stepResidentStock(e *entity) bool {
 	if !w.stockEligible(e) || !w.now().Before(t.until) || t.fare != nil && !w.gateFareMatches(e, t.fare) {
 		return w.cancelResidentStock(e)
 	}
+	if x := t.ticket; x != nil {
+		b := residentSelectedBid(r.intent)
+		if r.intent.Ranking != x.ranking || !w.now().Before(r.intent.Until) || b.Goal != "quest" || b.Quest != "shinku-cave" || w.residentWorkBlocked(e, b) {
+			return w.cancelResidentStock(e)
+		}
+	}
 	if t.leaving {
 		if e.floor == 2009 {
 			e.aiActor.goal = "整理完背包，返回渔村"
@@ -253,6 +331,9 @@ func (w *World) stepResidentStock(e *entity) bool {
 			return true
 		}
 		r.stockTrip = nil
+		if t.ticket != nil || t.ruriPool != "" {
+			return true
+		}
 		if t.program == nil {
 			r.gateSaleStopped = false
 			r.gateFare = t.fare
@@ -279,7 +360,19 @@ func (w *World) stepResidentStock(e *entity) bool {
 		w.resumeSuppliedActivity(e)
 		return true
 	}
-	plan, ok := w.planResidentStock(e, t.program)
+	quest := ""
+	if t.ticket != nil {
+		quest = "shinku-cave"
+	} else if t.ruriPool != "" {
+		if e.char.Pool != t.ruriPool {
+			return w.cancelResidentStock(e)
+		}
+		quest = "ruri-cave"
+	}
+	plan, ok := w.planStockDeparture(e, t.program, quest)
+	if x := t.ticket; x != nil && (len(plan.deposit) > x.deposits || plan.fee > x.fee || (len(plan.withdraw) > 0) != x.withdraw) {
+		return w.cancelResidentStock(e)
+	}
 	if !ok || !coveredStockOrder(t.purchases, plan.purchases) {
 		return w.cancelResidentStock(e)
 	}
@@ -298,12 +391,20 @@ func (w *World) stepResidentStock(e *entity) bool {
 	}
 	w.face(e, plan.clerk)
 	pool := parsePool(e.char.Pool)
-	if len(plan.deposit) > 0 {
+	// Replan after every operation. At capacity take a required item
+	// first, using the bag space guaranteed by the final departure budget.
+	if len(plan.deposit) > 0 && len(pool) < itemPoolLimit(e) {
 		if w.poolItem(e, plan.clerk, plan.deposit[0], pool) != "" {
 			return w.cancelResidentStock(e)
 		}
-	} else if !w.drawItem(e, plan.withdraw[0], pool) {
+		if x := t.ticket; x != nil {
+			x.deposits--
+			x.fee -= poolCost(plan.clerk.npc.Arg)
+		}
+	} else if len(plan.withdraw) == 0 || !w.drawItem(e, plan.withdraw[0], pool) {
 		return w.cancelResidentStock(e)
+	} else if t.ticket != nil {
+		t.ticket.withdraw = false
 	}
 	w.recordAIProfile(e.aiActor, "道具寄放店", e.aiActor.goal)
 	w.saveAIActor(e)

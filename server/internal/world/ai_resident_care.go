@@ -236,6 +236,10 @@ func (w *World) noteResidentSupplyBought(e *entity, line supplyLine, spent int) 
 // recovery spirit to use it (residentSupplyAt). The trip itself is the
 // shared script.
 func (w *World) startResidentSupplyScript(e *entity) bool {
+	return w.startResidentSupply(e, false)
+}
+
+func (w *World) startResidentSupply(e *entity, gearSelected bool) bool {
 	r, p, now := e.aiActor.resident, e.aiActor, w.now()
 	if r.sharedAssist != nil || r.script != nil || r.returning || e.party != nil || e.char.Level < 10 {
 		return false
@@ -263,6 +267,28 @@ func (w *World) startResidentSupplyScript(e *entity) bool {
 	}
 	c := r.circuit
 	gearDue, energyDue := !now.Before(r.nextGearSupply), !now.Before(r.nextEnergySupply)
+	// Let an accepted Phoenix trip compete before optional shopping eats its fare.
+	if gearDue && !gearSelected && e.floor == fishingVillage && e.eventNow(40) && !now.Before(r.intent.Until) && !now.Before(r.nextIntent) {
+		b := residentBid{Goal: "quest", Quest: "shinku-cave"}
+		_, storage := w.shinkuStock(e)
+		if !w.residentWorkBlocked(e, b) && (storage || w.shinkuDepartureReady(e, b) || w.shinkuSaleWindow(e, b) > 0) {
+			gearDue = false
+		}
+	}
+	// Keep the selected Phoenix trip's ticket budget out of optional gear.
+	if gearDue && !gearSelected && now.Before(r.intent.Until) && w.shinkuDepartureReady(e, residentSelectedBid(r.intent)) {
+		gearDue = false
+	}
+	// Give a ready resident a chance to compare the trip before optional
+	// equipment shopping takes it away from the village ticket counter.
+	if gearDue && !gearSelected && e.floor == fishingVillage && e.eventDone(4) && !e.eventDone(31) &&
+		r.compareBrothersBeforeGear(now) {
+		if plan, ok := playerAssistPlan(playerQuestPrefix + "five-brothers"); ok {
+			if _, ready := w.residentQuestTravelQuote(e, plan); ready {
+				gearDue = false
+			}
+		}
+	}
 	if gearDue && w.quarryAtHome(e) {
 		if _, leg := w.residentMarefiaLeg(e); leg == mmQuarryTicket {
 			gearDue = false
@@ -273,6 +299,9 @@ func (w *World) startResidentSupplyScript(e *entity) bool {
 	}
 	// Let a prepared resident rank the trip or claim on rejoin before
 	// an optional gear purchase. Keep energy care.
+	if gearDue && e.floor == fishingVillage && w.rescueNeedsLastSlot(e) {
+		gearDue = false
+	}
 	if gearDue && (w.shinzoDepartureReady(e) || w.shinzoClaimPending(e) && e.pets.freeCount() == 1 && w.shinzoLeg(e) == shinzoGrandma) {
 		gearDue = false
 	}
@@ -451,4 +480,16 @@ func (w *World) fundedHuntReturn(e *entity) bool {
 		}
 	}
 	return false
+}
+
+// Match chooseResidentIntent's two deadlines. An expired goal still has
+// its old name until the next decision replaces it.
+func (r *aiResident) compareBrothersBeforeGear(now time.Time) bool {
+	if now.Before(r.nextPetQuest) {
+		return false
+	}
+	if now.Before(r.intent.Until) {
+		return residentSelectedBid(r.intent).Quest == "five-brothers"
+	}
+	return !now.Before(r.nextIntent)
 }

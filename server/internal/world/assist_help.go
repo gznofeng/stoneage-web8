@@ -100,6 +100,8 @@ func (p assistHelpPlan) matches(other assistHelpPlan) bool {
 // Process totals on the world loop. These are overlapping stages, not
 // disjoint outcomes. A preview is a selection, never an execution.
 type ScriptHelpStats struct {
+	FeatherPriceConflict     scriptHelpUsage  `json:"feather_price_conflict,omitzero"`
+	FeatherNeedsRecheck      scriptHelpUsage  `json:"feather_needs_recheck,omitzero"`
 	WithFeatherProof         uint64           `json:"with_feather_proof,omitempty"`
 	AdvancedWithFeatherProof uint64           `json:"advanced_with_feather_proof,omitempty"`
 	FeatherProof             scriptHelpUsage  `json:"feather_proof,omitzero"`
@@ -119,13 +121,24 @@ type ScriptHelpStats struct {
 // These overlapping counts describe the
 // context supplied with the request, never attribution to a particular hint.
 type scriptHelpUsage struct {
-	Keep      uint64 `json:"keep,omitempty"`
-	Check     uint64 `json:"check,omitempty"`
-	Retry     uint64 `json:"retry,omitempty"`
-	Fill      uint64 `json:"fill,omitempty"`
-	Executed  uint64 `json:"executed,omitempty"`
-	Requested uint64 `json:"requested"`
-	Advanced  uint64 `json:"advanced"`
+	// Explicit zeros distinguish current reports from older processes.
+	ModelKeep     uint64 `json:"model_keep"`
+	ModelCheck    uint64 `json:"model_check"`
+	RetryOffered  uint64 `json:"retry_offered"`
+	ModelRetry    uint64 `json:"model_retry"`
+	FillOffered   uint64 `json:"fill_offered"`
+	ModelFill     uint64 `json:"model_fill"`
+	RetryExecuted uint64 `json:"retry_executed"`
+	RetryAdvanced uint64 `json:"retry_advanced"`
+	FillExecuted  uint64 `json:"fill_executed"`
+	FillAdvanced  uint64 `json:"fill_advanced"`
+	Keep          uint64 `json:"keep,omitempty"`
+	Check         uint64 `json:"check,omitempty"`
+	Retry         uint64 `json:"retry,omitempty"`
+	Fill          uint64 `json:"fill,omitempty"`
+	Executed      uint64 `json:"executed,omitempty"`
+	Requested     uint64 `json:"requested"`
+	Advanced      uint64 `json:"advanced"`
 }
 
 type scriptGuideUsage struct {
@@ -134,30 +147,106 @@ type scriptGuideUsage struct {
 	ExchangeAdvanced  uint64 `json:"exchange_advanced"`
 }
 
+// Keep the existing totals and the optional offer breakdown in lockstep.
+func (q *assistHelpRequest) choiceGroups(yield func(*interpreterChoiceCounts) bool) {
+	if q.choices != nil && !yield(q.choices) {
+		return
+	}
+	if q.walk.counts != nil {
+		yield(&q.walk.counts.interpreterChoiceCounts)
+	}
+}
+
+// Use the original evidence even when the reply arrives after a change.
+// Groups overlap, so a request can contribute to several of them.
+func (q *assistHelpRequest) evidenceGroups(yield func(*scriptHelpUsage) bool) {
+	if q.plan.FeatherPriceConflict != "" && !yield(&q.stats.FeatherPriceConflict) {
+		return
+	}
+	if q.plan.FeatherNeedsRecheck != "" && !yield(&q.stats.FeatherNeedsRecheck) {
+		return
+	}
+	if q.plan.ForumFareWarning != "" && !yield(&q.stats.ForumFareWarning) {
+		return
+	}
+	if q.plan.ForumFeatherUse != "" && !yield(&q.stats.ForumFeatherUse) {
+		return
+	}
+	if q.plan.PriorFeatherFlight != "" && !yield(&q.stats.FeatherProof) {
+		return
+	}
+	if k := q.plan.QuestKnowledge; k != nil && yield(&q.stats.Guide.scriptHelpUsage) && k.PastExchange {
+		yield(&q.stats.ExchangeGuide)
+	}
+}
+
+// Count only decoded, offered choices on the model callback. The original
+// evidence still applies if either executor rejects the reply as stale.
+func (q *assistHelpRequest) recordModelReply(choice string) {
+	switch choice {
+	case "retry":
+		q.recordModelRetry()
+	case "fill":
+		q.recordModelFill()
+	case "keep", "check":
+		if !slices.Contains(q.plan.Options, choice) {
+			return
+		}
+		for g := range q.evidenceGroups {
+			if choice == "keep" {
+				g.ModelKeep++
+			} else {
+				g.ModelCheck++
+			}
+		}
+	}
+}
+
+func (q *assistHelpRequest) recordModelRetry() {
+	if !slices.Contains(q.plan.Options, "retry") {
+		return
+	}
+	for g := range q.choiceGroups {
+		g.ModelRetry++
+	}
+	for g := range q.evidenceGroups {
+		g.ModelRetry++
+	}
+}
+
+func (q *assistHelpRequest) recordModelFill() {
+	if q.fills == nil {
+		return
+	}
+	q.fills.ModelFill++
+	for g := range q.evidenceGroups {
+		g.ModelFill++
+	}
+}
+
 func (q *assistHelpRequest) recordRequest() {
 	q.stats.Requested++
 	if q.fills != nil {
 		q.fills.Requested++
 	}
-	if q.choices != nil {
-		q.choices.Requested++
+	for g := range q.choiceGroups {
+		g.Requested++
 	}
-	if q.plan.ForumFareWarning != "" {
-		q.stats.ForumFareWarning.Requested++
-	}
-	if q.plan.ForumFeatherUse != "" {
-		q.stats.ForumFeatherUse.Requested++
+	retryOffered := slices.Contains(q.plan.Options, "retry")
+	for g := range q.evidenceGroups {
+		g.Requested++
+		if retryOffered {
+			g.RetryOffered++
+		}
+		if q.fills != nil {
+			g.FillOffered++
+		}
 	}
 	if q.plan.PriorFeatherFlight != "" {
 		q.stats.WithFeatherProof++
-		q.stats.FeatherProof.Requested++
 	}
-	if k := q.plan.QuestKnowledge; k != nil {
-		q.stats.Guide.Requested++
-		if k.PastExchange {
-			q.stats.Guide.ExchangeRequested++
-			q.stats.ExchangeGuide.Requested++
-		}
+	if k := q.plan.QuestKnowledge; k != nil && k.PastExchange {
+		q.stats.Guide.ExchangeRequested++
 	}
 }
 
@@ -175,33 +264,21 @@ func (q *assistHelpRequest) recordChoice(choice string) {
 			q.fills.Check++
 		}
 	}
-	if q.choices != nil {
+	for g := range q.choiceGroups {
 		switch choice {
 		case "retry":
-			q.choices.Retry++
+			g.Retry++
 		case "check":
-			q.choices.Check++
+			g.Check++
 		case "keep":
-			q.choices.Keep++
+			g.Keep++
 		}
 	}
 	if choice == "fill" || choice == "retry" {
 		q.stats.Selected++
 	}
-	if q.plan.ForumFareWarning != "" {
-		q.stats.ForumFareWarning.recordChoice(choice)
-	}
-	if q.plan.ForumFeatherUse != "" {
-		q.stats.ForumFeatherUse.recordChoice(choice)
-	}
-	if q.plan.PriorFeatherFlight != "" {
-		q.stats.FeatherProof.recordChoice(choice)
-	}
-	if k := q.plan.QuestKnowledge; k != nil {
-		q.stats.Guide.recordChoice(choice)
-		if k.PastExchange {
-			q.stats.ExchangeGuide.recordChoice(choice)
-		}
+	for g := range q.evidenceGroups {
+		g.recordChoice(choice)
 	}
 }
 
@@ -218,27 +295,23 @@ func (g *scriptHelpUsage) recordChoice(choice string) {
 	}
 }
 
+// Fill and retry offers are mutually exclusive. The original fill tracker
+// survives settlement, while a retry's choice can change to "walking".
+// Reduced payments use their own counters and never enter these totals.
 func (q *assistHelpRequest) recordExecution() {
 	q.stats.Executed++
 	if q.fills != nil {
 		q.fills.Executed++
 	}
-	if q.choices != nil {
-		q.choices.Executed++
+	for g := range q.choiceGroups {
+		g.Executed++
 	}
-	if q.plan.ForumFareWarning != "" {
-		q.stats.ForumFareWarning.Executed++
-	}
-	if q.plan.ForumFeatherUse != "" {
-		q.stats.ForumFeatherUse.Executed++
-	}
-	if q.plan.PriorFeatherFlight != "" {
-		q.stats.FeatherProof.Executed++
-	}
-	if k := q.plan.QuestKnowledge; k != nil {
-		q.stats.Guide.Executed++
-		if k.PastExchange {
-			q.stats.ExchangeGuide.Executed++
+	for g := range q.evidenceGroups {
+		g.Executed++
+		if q.fills != nil {
+			g.FillExecuted++
+		} else {
+			g.RetryExecuted++
 		}
 	}
 }
@@ -248,25 +321,22 @@ func (q *assistHelpRequest) recordAdvance() {
 	if q.fills != nil {
 		q.fills.Advanced++
 	}
-	if q.choices != nil {
-		q.choices.Advanced++
+	for g := range q.choiceGroups {
+		g.Advanced++
 	}
-	if q.plan.ForumFareWarning != "" {
-		q.stats.ForumFareWarning.Advanced++
-	}
-	if q.plan.ForumFeatherUse != "" {
-		q.stats.ForumFeatherUse.Advanced++
+	for g := range q.evidenceGroups {
+		g.Advanced++
+		if q.fills != nil {
+			g.FillAdvanced++
+		} else {
+			g.RetryAdvanced++
+		}
 	}
 	if q.plan.PriorFeatherFlight != "" {
 		q.stats.AdvancedWithFeatherProof++
-		q.stats.FeatherProof.Advanced++
 	}
-	if k := q.plan.QuestKnowledge; k != nil {
-		q.stats.Guide.Advanced++
-		if k.PastExchange {
-			q.stats.Guide.ExchangeAdvanced++
-			q.stats.ExchangeGuide.Advanced++
-		}
+	if k := q.plan.QuestKnowledge; k != nil && k.PastExchange {
+		q.stats.Guide.ExchangeAdvanced++
 	}
 }
 
@@ -323,20 +393,77 @@ type scriptHelpRouting struct {
 	SharedChecks             uint64 `json:"shared_checks,omitempty"`
 }
 
-type sharedPathChoices struct {
-	WithRetry    interpreterChoiceCounts `json:"with_retry,omitzero"`
-	WithoutRetry interpreterChoiceCounts `json:"without_retry,omitzero"`
+// Split WithRetry by the original offer. First steps count requests that
+// actually moved. Mixed counts the first switch even on interrupted walks.
+// Arrival buckets partition advances by the sources used
+// across all successful steps, including replans after a blocked tile.
+type pathRetryCounts struct {
+	interpreterChoiceCounts
+	FirstLearned     uint64 `json:"first_learned"`
+	FirstOrdinary    uint64 `json:"first_ordinary"`
+	Mixed            uint64 `json:"mixed"`
+	AdvancedLearned  uint64 `json:"advanced_learned_only"`
+	AdvancedOrdinary uint64 `json:"advanced_ordinary_only"`
+	AdvancedMixed    uint64 `json:"advanced_mixed"`
 }
 
-func (s *ScriptHelpStatus) pathChoices(e *entity, p assistHelpPlan) *interpreterChoiceCounts {
+type pathRetryWalk struct {
+	counts                    *pathRetryCounts
+	learned                   bool // source of the currently cached path
+	usedLearned, usedOrdinary bool
+}
+
+func (p *pathRetryWalk) moved(arrived bool) {
+	if p.counts == nil {
+		return
+	}
+	if !p.usedLearned && !p.usedOrdinary {
+		if p.learned {
+			p.counts.FirstLearned++
+		} else {
+			p.counts.FirstOrdinary++
+		}
+	} else if p.learned && !p.usedLearned || !p.learned && !p.usedOrdinary {
+		p.counts.Mixed++
+	}
+	if p.learned {
+		p.usedLearned = true
+	} else {
+		p.usedOrdinary = true
+	}
+	if arrived {
+		switch {
+		case p.usedLearned && p.usedOrdinary:
+			p.counts.AdvancedMixed++
+		case p.usedLearned:
+			p.counts.AdvancedLearned++
+		default:
+			p.counts.AdvancedOrdinary++
+		}
+	}
+}
+
+type sharedPathChoices struct {
+	WithRetry     interpreterChoiceCounts `json:"with_retry,omitzero"`
+	WithoutRetry  interpreterChoiceCounts `json:"without_retry,omitzero"`
+	LearnedHit    pathRetryCounts         `json:"learned_hit,omitzero"`
+	OrdinaryOffer pathRetryCounts         `json:"ordinary_offer,omitzero"`
+}
+
+func (s *ScriptHelpStatus) trackPathChoices(e *entity, q *assistHelpRequest) {
 	g := &s.PlayerPaths
 	if e.aiActor != nil {
 		g = &s.ResidentPaths
 	}
-	if slices.Contains(p.Options, "retry") {
-		return &g.WithRetry
+	if !slices.Contains(q.plan.Options, "retry") {
+		q.choices = &g.WithoutRetry
+		return
 	}
-	return &g.WithoutRetry
+	q.choices = &g.WithRetry
+	q.walk.counts = &g.OrdinaryOffer
+	if q.plan.LearnedPath {
+		q.walk.counts = &g.LearnedHit
+	}
 }
 
 // One row per endpoint, counting requests that offered a priced fill.
@@ -376,6 +503,7 @@ type ScriptHelpStatus struct {
 type assistHelpRequest struct {
 	reduced   bool // observe the resumed step without full-quote credit
 	fills     *sharedFillCounts
+	walk      pathRetryWalk
 	choices   *interpreterChoiceCounts // original path or interpreter group, retained through execution
 	skips     *scriptHelpSkips
 	route     activities.Route
@@ -612,7 +740,7 @@ func (w *World) askAssistHelp(e *entity, task *playerAssistTask) bool {
 				q.fills = &w.aiActors.scriptHelp.ResidentFills
 			}
 		} else if q.plan.Failure == assistReasonPath {
-			q.choices = w.aiActors.scriptHelp.pathChoices(e, q.plan)
+			w.aiActors.scriptHelp.trackPathChoices(e, q)
 		}
 	}
 	if !w.requestScriptHelp(e, q, func(choice string, timedOut bool) {
@@ -707,14 +835,7 @@ func (w *World) requestScriptHelp(e *entity, q *assistHelpRequest, settle func(s
 			if actor != nil && actor.entity == e {
 				actor.planning = false
 			}
-			// Use the original offer, before either executor can discard a
-			// stale reply. Only this callback counts the model response.
-			if q.choices != nil && reply.Goal == "retry" && slices.Contains(q.plan.Options, "retry") {
-				q.choices.ModelRetry++
-			}
-			if q.fills != nil && reply.Goal == "fill" {
-				q.fills.ModelFill++
-			}
+			q.recordModelReply(reply.Goal)
 			settle(reply.Goal, timedOut)
 		})
 	}()
@@ -1074,8 +1195,10 @@ func (task *playerAssistTask) helpMoved(e *entity, route activities.Route, goal 
 			task.help.progress = nil
 			return
 		}
-		if goal.exitFloor != 0 && e.floor == goal.exitFloor && landed ||
-			goal.exitFloor == 0 && floor == e.floor && goal.reached(e.x, e.y) {
+		arrived := goal.exitFloor != 0 && e.floor == goal.exitFloor && landed ||
+			goal.exitFloor == 0 && floor == e.floor && goal.reached(e.x, e.y)
+		q.walk.moved(arrived)
+		if arrived {
 			task.help.advance()
 		}
 		return

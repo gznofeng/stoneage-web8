@@ -41,7 +41,7 @@ test("quick battle shows poison HP and MP against the afflicted fighter", () => 
 function harness() {
   const field = {
     floor: 1, self: { x: 4, y: 5, moving: () => false }, target: null,
-    plainWalkable: () => true, canEnter: () => true,
+    plainWalkable: () => true, canStep: () => true, canEnter: () => true,
   };
   const state = { field, battle: null, blocked: false, status: { hp: 100, maxHp: 100 }, slots: true };
   return {
@@ -926,7 +926,7 @@ const AROUND = [[-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0
 function dropHarness(items, t) {
   const actors = new Map();
   const field = { floor: 1, self: { x: 10, y: 10, moving: () => false }, target: null, actors,
-    plainWalkable: () => true, canEnter: () => true };
+    plainWalkable: () => true, canStep: () => true, canEnter: () => true };
   const state = { field, battle: null, blocked: false, status: { hp: 100, maxHp: 100 }, slots: true };
   const inventory = { gold: 0, items, dropCounts: [] };
   const sent = [];
@@ -3251,9 +3251,13 @@ test("SOT D10 distinguishes mine walk, confirmed flight, village restock and Abu
 });
 
 test("SOT D11 suggests separate walks and leaves the guard battle to the player", () => {
-  const rows = ["quest:sot-D-11", "sot-d10-to-guard", "sot-guard-to-d11"].map(id =>
+  const rows = ["quest:sot-D-11", "sot-d10-to-guard", "sot-guard-to-d11", "sot-d11-return-to-guard"].map(id =>
     ({id, title:id, native:true, category:"任务", folder:"版本任务 › 1.82"}));
   const group = () => taskChoices(rows).find(g => g.title === "萨岛环岛 SOT-D");
+  rows[0].reason = "可选「渔村重返查罕关前」，无需羽毛。";
+  assert.equal(group().suggested, rows[3].id);
+  const resume = taskChoices(rows, [{group:"north-34", script:rows[3].id, hint:"保留检查石"}]).find(g => g.handoff === "north-34");
+  assert.equal(resume.target, rows[3].id);
   rows[0].reason = "可选「第十站到查罕关前」，无需羽毛。";
   assert.equal(group().suggested, rows[1].id);
   rows[0].reason = "请在阿布七层（29,40）向北手动挑战查罕三兄弟。";
@@ -5088,4 +5092,93 @@ test("Katan fish training is a separate player choice in the fish group", () => 
     assert.equal(group.choices.get(id), "单段");
     assert.match(group.hint, /阿布一层.*战宠.*25 级.*交宠/);
   }
+});
+
+test("Katan walk ends before request or exchange", () => {
+  const id = "quest:katan-contact";
+  const group = taskChoices([{ id, native: true }, { id: "airline-fish-kuo", native: true }],
+    [{ group: "katan-fish", hint: "格位" }]).find(g => g.handoff === "katan-fish");
+  assert.equal(group.choices.get(id), "单段");
+  assert.match(group.hint, /找卡坦.*愿藏.*自行对话/);
+});
+
+test("Katan land and ticket trips remain separate", () => {
+  const ids = ["quest:katan-abu", "quest:katan-flight", "airline-fish-kuo"];
+  const group = taskChoices(ids.map(id => ({ id, native: true })),
+    [{ group: "katan-fish", hint: "卡坦" }]).find(g => g.handoff === "katan-fish");
+  assert.equal(group.choices.get(ids[0]), "单段");
+  assert.equal(group.choices.get(ids[1]), "单段");
+  assert.match(group.hint, /步行.*2422.*确认.*羽毛/);
+});
+
+test("Katan walks precede capture, return and training", () => {
+  for (const n of [223, 224, 222, 221]) {
+    const ids = ["quest:katan-site-" + n, "capture:" + n, "quest:katan-abu", "quest:katan-train-" + n];
+    const group = taskChoices([...ids, "airline-fish-kuo"].reverse().map(id => ({ id, native: true })),
+      [{ group: "katan-fish", hint: "卡坦" }]).find(g => g.handoff === "katan-fish");
+    assert.deepEqual([...group.choices.keys()].filter(id => ids.includes(id)), ids);
+  }
+});
+
+test("airline offers formation only when supplied and never auto-starts it", () => {
+  const id = "quest:airline-formation";
+  const group = taskChoices([{ id, title: "金刚阵", category: "任务" }, { id: "s2-84e84d2df025" }],
+    [{ group: "airline", script: id, hint: "金刚阵按落点接战" }]).find(g => g.title === "金飞航空");
+  assert.equal(group.target, "");
+  assert.equal(group.choices.get(id), "单段");
+  assert.match(group.hint, /金刚阵按落点接战/);
+});
+
+test("salt errand keeps the merchant goal distinct from manual material walks", () => {
+  const id = "quest:salt-merchant";
+  const routes = ["s2-47b1ed0eca88", "s2-300170971948", "s2-300170971948-p27", "s2-e213c7485afe", "s2-1a1ca74050d3"];
+  const groups = taskChoices([id, ...routes].map(id => ({ id, native: true, title: id, category: "任务", folder: "版本任务 › 3.0" })));
+  const salt = groups.find(g => g.title === "盐矿委托");
+  assert.equal(salt.target, id);
+  assert.match(salt.hint, /哈罗/);
+  assert.equal(groups.find(g => g.title === "3.0 任务").choices.get(id), "目标");
+  for (const route of routes) assert.equal(salt.choices.get(route), "带路");
+});
+
+test("Kuga distinguishes the commission from the short Hans walk", () => {
+  const id = "quest:kuga-journey", route = "s2-c05a159704b2";
+  const groups = taskChoices([id, route].map(id => ({ id, native: true, title: id, category: "任务", folder: "版本任务 › 3.0" })));
+  const group = groups.find(g => g.title === "古瓜委托");
+  assert.equal(group.target, id);
+  assert.match(group.hint, /不交宠/);
+  assert.equal(group.choices.get(route), "带路");
+});
+
+test("Kuga shows the manual step after the assisted journey ends", () => {
+  const reason = "带路已结束。找雅修购买尼斯特产，需 10 万石币。";
+  const groups = taskChoices([{ id: "quest:kuga-journey", native: true, category: "任务", title: "古瓜", reason }]);
+  assert.match(groups.find(g => g.title === "古瓜委托").hint, /10 万石币/);
+});
+
+test("水城水怪仅提供战后领宠单段，交宠由玩家决定", () => {
+  const id = "quest:kraken-rescue";
+  const group = taskChoices(["assa-06da460b2694", id].map(id => ({ id, native: true, category: "任务", title: id }))).find(g => g.title === "水城水怪");
+  assert.equal(group.target, "");
+  assert.equal(group.choices.get(id), "单段");
+  assert.match(group.hint, /不可思议的贝壳/);
+});
+
+test("尼克斯城手环让玩家自行选奖励，不默认代选", () => {
+  const ids = ["quest:love-power", "quest:love-heart"];
+  const group = taskChoices(ids.map(id => ({ id, native: true, category: "任务", title: id }))).find(g => g.title === "尼克斯城手环");
+  assert.equal(group.target, "");
+  assert.equal(group.label, "尼克斯城手环（二选一）");
+  assert.deepEqual([...group.choices.keys()], ids);
+  assert.match(group.hint, /圣兽之鳞/);
+});
+
+test("顽皮公主按进度分段，保留原有带路，交付由玩家确认", () => {
+  const phases = ["escort", "training", "kidd", "ring"].map(s => "quest:princess-" + s);
+  const walk = "s2-01f33e83882b-p290";
+  const group = taskChoices([...phases, walk].map(id => ({ id, native: true, category: "任务", title: id }))).find(g => g.title === "顽皮公主");
+  assert.equal(group.target, "");
+  for (const id of phases) assert.equal(group.choices.get(id), "单段");
+  assert.equal(group.choices.get(walk), "带路");
+  assert.match(group.hint, /所有符合条件/);
+  assert.match(group.hint, /自行确认/);
 });

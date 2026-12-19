@@ -1340,8 +1340,8 @@ export class BattleScreen {
     if (!this.quick) {
       if (gem.frame(this.host.ui, GEM_POS[0], GEM_POS[1], this.host.autoEncount(), "gem-enc")) this.host.setAutoEncount(!this.host.autoEncount());
       if (this.host.ui.hovered("gem-enc")) this.host.ui.bottomLine = this.host.autoEncount() ? "自动遇敌开着，点这里停止。" : "自动遇敌（恶魔宝石）：点这里开始原地遇敌。";
-      if (gem.autoFrame(this.host.ui, AUTO_POS[0], AUTO_POS[1], this.host.autoSetting(), "gem-auto")) this.host.toggleAuto();
-      if (this.host.ui.hovered("gem-auto")) this.host.ui.bottomLine = this.host.autoSetting() ? "自动战斗开着，点这里关闭。" : "自动攻击模式（自动战斗）：点这里开启。";
+      if (gem.autoFrame(this.host.ui, AUTO_POS[0], AUTO_POS[1], this.host.autoSetting() || this.host.quick(), "gem-auto")) this.host.toggleAuto();
+      if (this.host.ui.hovered("gem-auto")) this.host.ui.bottomLine = this.host.autoSetting() || this.host.quick() ? "自动战斗开着（快速战斗在战斗设定里切换），点这里关闭自动战斗。" : "自动攻击模式（自动战斗）：点这里开启；快速战斗在战斗设定里切换。";
     }
     if (idle && this.end) {
       if (!this.endIdleAt) this.endIdleAt = now;
@@ -1406,8 +1406,10 @@ export class BattleScreen {
     const info = p?.pets.find((x) => x.slot === p.battle);
     if (!a || a.dead || a.gone || !info) return null;
     // GMSV char.c sends a battle-only skill list based on current fighter HP.
-    if (a.hp > a.f.maxHp / 2 && info.skills.some(s => s.name === "浴血狂袭")) {
-      const skills = info.skills.map(s => s.name === "浴血狂袭" ? { ...s, field: FIELD_MAP, target: T_NONE } : s);
+    const wolf = a.f.sprite === 101428 || a.f.sprite === 104109;
+    const blocked = (s: PetInfo["skills"][number]) => (wolf && s.id === 600) || (a.hp > a.f.maxHp / 2 && s.name === "浴血狂袭");
+    if (info.skills.some(blocked)) {
+      const skills = info.skills.map(s => blocked(s) ? { ...s, field: FIELD_MAP, target: T_NONE } : s);
       return { a, info: { ...info, skills } };
     }
     return { a, info };

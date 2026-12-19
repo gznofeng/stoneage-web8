@@ -3,6 +3,7 @@ package world
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -45,6 +46,7 @@ const (
 	ledgerPlanReview
 	ledgerPlanGapRetry
 	ledgerPlanForumRefresh // internal until rechecked at dispatch
+	ledgerPlanHuntRefresh
 )
 
 func (events residentLedgerPlanEvents) label() string {
@@ -121,14 +123,94 @@ func (c *ledgerCallbacks) record(elapsed time.Duration, timedOut, discarded bool
 	}
 }
 
+// Every successful dispatch starts one action. Outcomes and wish changes
+// are separate: a wish can start an action immediately or only change rank.
+type ledgerDispatchActions struct {
+	FareForage uint64 `json:"fare_forage"`
+	Forage     uint64 `json:"forage"`
+	Quest      uint64 `json:"quest"`
+	Script     uint64 `json:"script"`
+	Team       uint64 `json:"team"`
+	Help       uint64 `json:"help"`
+	Craft      uint64 `json:"craft"`
+	Buy        uint64 `json:"buy"`
+	Withdraw   uint64 `json:"withdraw"`
+	Training   uint64 `json:"training"`
+	Other      uint64 `json:"other"`
+}
+
+func (s *residentLedgerPlanStats) recordDispatch(action string) {
+	s.Dispatched++
+	d := &s.DispatchByAction
+	switch action {
+	case "fare_forage":
+		d.FareForage++
+	case "forage":
+		d.Forage++
+	case "quest":
+		d.Quest++
+	case "script":
+		d.Script++
+	case "team":
+		d.Team++
+	case "help":
+		d.Help++
+	case "craft":
+		d.Craft++
+	case "buy":
+		d.Buy++
+	case "withdraw":
+		d.Withdraw++
+	case "training":
+		d.Training++
+	default:
+		d.Other++
+	}
+}
+
+const ledgerForageOption = "action/forage//"
+
+// Snapshot only the evidence accompanying the bound forage option. The
+// groups can overlap. Neither authorizes a trip or implies why it was chosen.
+type ledgerFareEvidence struct {
+	peer, ownGap bool
+}
+
+func (e ledgerFareEvidence) record(stats *residentLedgerPlanStats, count func(*ledgerFareStats)) {
+	if e.peer {
+		count(&stats.PeerFare)
+	}
+	if e.ownGap {
+		count(&stats.OwnFareGap)
+	}
+}
+
+// Count requests, not witnesses. A returned choice can be discarded before
+// the engine acts.
+type ledgerFareStats struct {
+	Requests      uint64 `json:"requests"`
+	ForageReplies uint64 `json:"forage_replies"`
+	Trips         uint64 `json:"trips"`
+	ExpiredShort  uint64 `json:"expired_short,omitempty"`
+	Funded        uint64 `json:"funded"`
+	Resumed       uint64 `json:"resumed"`
+	Completed     uint64 `json:"completed"`
+}
+
 type residentLedgerPlanStats struct {
-	TimeoutReasons ledgerTimeoutReasons `json:"timeout_reasons,omitzero"`
-	Callbacks      ledgerCallbacks      `json:"callbacks,omitzero"`
+	OwnFareGap         ledgerFareStats       `json:"own_fare_gap,omitzero"`
+	PeerFare           ledgerFareStats       `json:"peer_fare,omitzero"`
+	DispatchByAction   ledgerDispatchActions `json:"dispatch_by_action,omitzero"`
+	DispatchedFromWish uint64                `json:"dispatched_from_wish,omitempty"`
+	TimeoutReasons     ledgerTimeoutReasons  `json:"timeout_reasons,omitzero"`
+	Callbacks          ledgerCallbacks       `json:"callbacks,omitzero"`
 
 	ScriptOutcomes residentPlanScriptOutcomes `json:"script_outcomes"`
 
 	StaleBeforeCallback ledgerStaleReasons `json:"stale_before_callback"`
 	StaleAfterCallback  ledgerStaleReasons `json:"stale_after_callback"`
+
+	ForumTraining ledgerForumTrainingStats `json:"forum_training,omitzero"`
 
 	TrainingOffers       uint64 `json:"training_offers"`
 	TrainingPreparations uint64 `json:"training_preparations"`
@@ -138,8 +220,11 @@ type residentLedgerPlanStats struct {
 	FlightsPaid     uint64 `json:"flights_paid"`
 	FlightsAdvanced uint64 `json:"flights_advanced"`
 
-	ForumFlights ledgerForumFlights `json:"forum_flights,omitzero"`
+	ForumFlights    ledgerForumFlights    `json:"forum_flights,omitzero"`
+	PersonalFlights ledgerPersonalFlights `json:"personal_flights,omitzero"`
 
+	ForageEarned          uint64  `json:"forage_earned,omitempty"`
+	ForageExpiredShort    uint64  `json:"forage_expired_short,omitempty"`
 	ForageTrips           uint64  `json:"forage_trips,omitempty"`
 	ForageBattleFunded    uint64  `json:"forage_battle_funded,omitempty"`
 	ForageFunded          uint64  `json:"forage_funded,omitempty"`
@@ -184,6 +269,7 @@ type residentLedgerPlanState struct {
 	withdrawal                 *ledgerWithdrawal
 	triggers                   map[string]ledgerGapIdentity
 	gapRetry                   *ledgerGapRetry
+	huntRefresh                *ledgerHuntQuote
 	refresh                    *forumPriceRefresh
 	revisit                    *residentLedgerSupplyQuote
 	training                   *residentTrainingReceipt
@@ -224,7 +310,9 @@ type ledgerHuntQuote struct {
 }
 
 func (w *World) ledgerHuntQuote(e *entity) *ledgerHuntQuote {
-	if e.floor != fishingVillage && e.floor != fishingOutskirts {
+	// Native forage can start at home after a return. Bind the fare
+	// before the first step toward the village door.
+	if e.floor != fishingVillage && e.floor != fishingOutskirts && e.floor != fishingCircuit.homeFloor {
 		return nil
 	}
 	b := w.residentFareBlock(e)
@@ -235,6 +323,7 @@ func (w *World) ledgerHuntQuote(e *entity) *ledgerHuntQuote {
 }
 
 type residentLedgerPlanRequest struct {
+	fareEvidence                ledgerFareEvidence
 	hunt                        *ledgerHuntQuote
 	afterMove                   *ledgerGapRetry
 	blocked                     bool
@@ -336,6 +425,8 @@ func (w *World) observeResidentLedgerPlanner(e *entity, l *residentWorkLedger, n
 	}
 	if events != 0 {
 		p.queue(events, now)
+	} else if r.earnGoal != nil && p.pending == nil && !now.Before(p.next) && (p.events == 0 || !now.Before(p.until)) {
+		w.queueExpiredHuntReview(e, l, now)
 	}
 }
 
@@ -354,7 +445,12 @@ func (w *World) forumRefreshValid(e *entity, b *residentWorkBlock, refresh *foru
 // bit until we actually get a model slot, even when earlier attempts waited.
 func (w *World) ledgerDispatchEvents(e *entity, l *residentWorkLedger) residentLedgerPlanEvents {
 	p := &l.planner
-	events := p.events &^ ledgerPlanForumRefresh
+	events := p.events &^ (ledgerPlanForumRefresh | ledgerPlanHuntRefresh)
+	if p.events&ledgerPlanHuntRefresh != 0 {
+		if h := w.ledgerHuntQuote(e); h != nil && p.huntRefresh != nil && *h == *p.huntRefresh && l.block(h.key).lastHuntGap > 0 {
+			events |= ledgerPlanBlocked
+		}
+	}
 	if p.events&ledgerPlanForumRefresh != 0 {
 		if p.refresh != nil && w.forumRefreshValid(e, l.block("script:"+p.refresh.key.Program), p.refresh) {
 			events |= ledgerPlanBlocked
@@ -452,25 +548,40 @@ func promoteResidentLedgerBid(ranking *[13]residentBid, i int) {
 	ranking[0] = bid
 }
 
-// A fresh plan for this map would be discarded on the next step. Keep
-// the event queued without spending a call. Require actual movement so
-// a blocked door or an abandoned path cannot keep delaying the planner.
+// Preserve a queued question through the last two verified steps to a
+// different map. Only defer after real movement. A stopped or diverted
+// resident gets another planning opportunity on the next tick.
 func (w *World) ledgerExitNext(e *entity, oldX, oldY int) bool {
 	r := e.aiActor.resident
-	if (e.x == oldX && e.y == oldY) || len(r.path) != 1 || r.pathFloor != e.floor || r.pathX != e.x || r.pathY != e.y {
+	if (e.x == oldX && e.y == oldY) || len(r.path) == 0 || len(r.path) > 2 || r.pathFloor != e.floor || r.pathX != e.x || r.pathY != e.y {
 		return false
 	}
 	goal := r.destination
 	if goal.exitFloor == 0 || goal.exitFloor == e.floor {
 		return false
 	}
-	if r.path[0] < 0 || r.path[0] >= len(MOVE) {
-		return false
+	if len(r.path) == 2 {
+		// Don't add a tick to short-lived retries or expiring requests.
+		p := &r.workLedger.planner
+		if p.events&(ledgerPlanGapRetry|ledgerPlanForumRefresh) != 0 || !w.now().Add(3*residentStepGap).Before(p.until) {
+			return false
+		}
 	}
-	delta := MOVE[r.path[0]]
-	x, y := e.x+delta[0], e.y+delta[1]
-	warp, ok := w.game.WarpAt(e.floor, x, y)
-	return ok && goal.reached(x, y) && w.waypointExit(e, warp, goal) && !w.blockedByGround(e.floor, x, y)
+	x, y := e.x, e.y
+	for i, dir := range r.path {
+		if dir < 0 || dir >= len(MOVE) {
+			return false
+		}
+		x, y = x+MOVE[dir][0], y+MOVE[dir][1]
+		warp, ok := w.game.WarpAt(e.floor, x, y)
+		if i == len(r.path)-1 {
+			return ok && goal.reached(x, y) && w.waypointExit(e, warp, goal) && w.warpClosedReason(warp) == "" && !w.blockedByGround(e.floor, x, y)
+		}
+		if ok || !w.residentWalkable(e, x, y) {
+			return false
+		}
+	}
+	return false
 }
 
 // Keep committed trips out of model arbitration. The trip controllers
@@ -648,6 +759,9 @@ func (w *World) askResidentLedgerPlanner(e *entity, l *residentWorkLedger, now t
 		if option := q.training.fact.Option; option != "" {
 			q.options = append(q.options, option)
 			stats.TrainingOffers++
+			if stages := stats.ForumTraining.stages(q.training); stages != nil {
+				stages.Offers++
+			}
 		}
 	}
 	input.Reason, input.Ledger = events.label(), w.residentWorkLedgerBrief(e)
@@ -676,6 +790,25 @@ func (w *World) askResidentLedgerPlanner(e *entity, l *residentWorkLedger, now t
 	p.revisit = nil // A new decision supersedes any earlier detour.
 	p.pending = q
 	input.Options = q.options
+	w.finalizeLedgerGoldFacts(e, q, input.LedgerPlanFacts)
+	// An ordinary request carrying this evidence also consumes its one review.
+	if q.hunt != nil {
+		if b := l.block(q.hunt.key); b != nil && b.lastHuntGap > 0 && ledgerGapOf(b) == q.hunt.gap {
+			b.huntRechecked = true
+		}
+	}
+	var forum, personal bool
+	q.fareEvidence.record(stats, func(s *ledgerFareStats) { s.Requests++ })
+	for _, offer := range q.supply {
+		forum = forum || offer.forumFlight()
+		personal = personal || offer.personalFlight()
+	}
+	if forum {
+		stats.ForumFlights.Requests++
+	}
+	if personal {
+		stats.PersonalFlights.Requests++
+	}
 	input.LedgerPlanFailure = p.recentFailure
 	for _, b := range l.Blocked {
 		if !b.blocked(now) {
@@ -725,13 +858,27 @@ func (w *World) askResidentLedgerPlanner(e *entity, l *residentWorkLedger, now t
 		w.post(func() {
 			w.aiActors.modelUsage.tokens(w.now(), aiModelKindLedgerPlanner, usage)
 			current := actor.entity == e && actor.resident.workLedger == l && p.pending == q
-			w.aiActors.workLedgerStats.Model.Callbacks.record(elapsed, timedOut, !current)
+			stats.Callbacks.record(elapsed, timedOut, !current)
+			choice := strings.TrimSpace(reply.Goal)
+			if offer, ok := q.supply[choice]; ok {
+				if offer.forumFlight() {
+					stats.ForumFlights.Replies++
+				} else if offer.personalFlight() {
+					stats.PersonalFlights.Replies++
+				}
+			}
+			if stages := stats.ForumTraining.stages(q.training); stages != nil && choice == q.training.fact.Option {
+				stages.Replies++
+			}
+			if choice == ledgerForageOption {
+				q.fareEvidence.record(stats, func(s *ledgerFareStats) { s.ForageReplies++ })
+			}
 			if actor.entity != e {
 				return
 			}
 			actor.planning = false
 			if current {
-				q.reply, q.replied, q.timedOut = strings.TrimSpace(reply.Goal), true, timedOut
+				q.reply, q.replied, q.timedOut = choice, true, timedOut
 			}
 		})
 	}()
@@ -753,7 +900,15 @@ func (w *World) applyResidentLedgerPlan(e *entity, l *residentWorkLedger, q *res
 		return w.applyLedgerTraining(e, l, q.training, ranking[0], state)
 	}
 	if offered, ok := q.supply[q.reply]; ok {
-		return w.applyResidentLedgerSupply(e, l, offered, ranking[0], state)
+		started := w.applyResidentLedgerSupply(e, l, offered, ranking[0], state)
+		if started {
+			if offered.forumFlight() {
+				stats.ForumFlights.Dispatched++
+			} else if offered.personalFlight() {
+				stats.PersonalFlights.Dispatched++
+			}
+		}
+		return started
 	}
 	i := -1
 	if id, wish := strings.CutPrefix(q.reply, "wish/"); wish {
@@ -791,7 +946,7 @@ func (w *World) applyResidentLedgerPlan(e *entity, l *residentWorkLedger, q *res
 	}
 
 	r := e.aiActor.resident
-	hunt := q.hunt != nil && q.reply == "action/forage//"
+	hunt := q.hunt != nil && q.reply == ledgerForageOption
 	if hunt {
 		if current := w.ledgerHuntQuote(e); current == nil || *current != *q.hunt || !w.ledgerQuestionReady(e, l) {
 			stats.StaleAfterCallback.Action++
@@ -819,18 +974,27 @@ func (w *World) applyResidentLedgerPlan(e *entity, l *residentWorkLedger, q *res
 	stats.GoldSpentAtDispatch += uint64(max(0, gold-e.char.Gold))
 	stats.PointsSpentAtDispatch += max(0, r.ledger.Spent-points)
 	if acted {
-		stats.Dispatched++
+		action := bid.Goal
 		if hunt {
 			if b := w.residentFareBlock(e); b != nil && b.Key == q.hunt.key && ledgerGapOf(b) == q.hunt.gap {
 				r.gateFare = &q.hunt.fare
-				b.modelFare = r.gateFare
+				b.lastHuntGap = 0
+				b.modelFare, b.modelEarned, b.modelFunded = r.gateFare, false, false
+				w.recordAIProfile(e.aiActor, "模型筹款", fmt.Sprintf("%s · 派出采猎，还差 %d 石币", r.gateFare.For, b.NeedGold-e.char.Gold))
 				if e.fight != nil {
 					e.fight.residentHunt = r.gateFare
 				}
 				r.gateSaleStopped = false
 				w.allowQuestHunt(e)
 				stats.ForageTrips++
+				b.fareEvidence = q.fareEvidence
+				b.fareEvidence.record(stats, func(s *ledgerFareStats) { s.Trips++ })
+				action = "fare_forage"
 			}
+		}
+		stats.recordDispatch(action)
+		if strings.HasPrefix(q.reply, "wish/") {
+			stats.DispatchedFromWish++
 		}
 		if q.blocked && bid.Goal == "quest" && len(q.supply) == 1 {
 			for _, offer := range q.supply {
@@ -865,18 +1029,36 @@ func (w *World) applyResidentLedgerPlan(e *entity, l *residentWorkLedger, q *res
 }
 
 // The caller captures the matching, still underfunded block before credit.
-// Count only the payment that crosses the threshold on this trip.
-func (w *World) noteHuntFunding(e *entity, b *residentWorkBlock, battle bool) {
-	if b == nil || b.modelFare == nil || b.modelFunded || e.char.Gold < b.NeedGold {
+// Record the first positive credit once per trip, then the payment that
+// crosses the threshold. A partial credit is not a failed quest.
+func (w *World) noteHuntFunding(e *entity, b *residentWorkBlock, before int, battle bool) {
+	if b == nil || b.modelFare == nil || b.modelFunded || before >= b.NeedGold || e.char.Gold <= before {
 		return
 	}
 	r := e.aiActor.resident
 	if b.modelFare != r.gateFare || !w.now().Before(r.gateForageUntil) {
 		return
 	}
-	b.modelFunded = true
 	stats := &w.aiActors.workLedgerStats.Model
+	source := "卖店"
+	if battle {
+		source = "战斗"
+	}
+	first := !b.modelEarned
+	if first {
+		b.modelEarned = true
+		stats.ForageEarned++
+	}
+	if e.char.Gold < b.NeedGold {
+		if first {
+			w.recordAIProfile(e.aiActor, "模型筹款", fmt.Sprintf("%s · %s首次到账 %d 石币，还差 %d", b.modelFare.For, source, e.char.Gold-before, b.NeedGold-e.char.Gold))
+		}
+		return
+	}
+	w.recordAIProfile(e.aiActor, "模型筹款", fmt.Sprintf("%s · %s到账 %d 石币，已筹足", b.modelFare.For, source, e.char.Gold-before))
+	b.modelFunded = true
 	stats.ForageFunded++
+	b.fareEvidence.record(stats, func(s *ledgerFareStats) { s.Funded++ })
 	if battle {
 		stats.ForageBattleFunded++
 	}

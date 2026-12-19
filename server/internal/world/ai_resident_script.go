@@ -90,7 +90,15 @@ func (w *World) residentScriptContext(e *entity) (*residentScriptBrief, []reside
 		if max(abs(entry.anchor[0]-e.x), abs(entry.anchor[1]-e.y)) > 12 {
 			continue
 		}
-		choices = append(choices, scriptBrief(entry.program, 0))
+		brief := scriptBrief(entry.program, 0)
+		if p := entry.program; p.Category == "练级" && p.StartItem != "" && w.contractItemCount(e, activities.ContractItem{Name: p.StartItem}) == 0 {
+			if steps, blocked := w.residentScriptPreparation(e, p); blocked != nil {
+				brief.Step = blocked.Detail
+			} else if len(steps) > 0 {
+				brief.Step = steps[0].describe()
+			}
+		}
+		choices = append(choices, brief)
 		if len(choices) == 3 {
 			break
 		}
@@ -122,6 +130,7 @@ type residentScriptRun struct {
 	cavePets        *petBlessing // live pair only, never a saved exchange authorization
 	flight          *ledgerFlightReceipt
 	occupiedPaused  bool
+	gateRetryPaused bool      // Same trip prevented from leaving before a new attempt.
 	occupiedSince   time.Time // temporary player occupancy at an ordinary walk target
 	bridgeAttempted bool
 	toothAssigned   bool // Only an explicit assignment authorizes this one guardian.
@@ -130,6 +139,7 @@ type residentScriptRun struct {
 	experienceDraft *experienceScriptDraft
 	residentScriptFrame
 	entryID                    string
+	crossedHeldGate            bool // This run may return through the same gate and continue.
 	ledgerPlanNoted            bool
 	ledgerOutcomeNoted         bool
 	recruitment                *residentRecruitment
@@ -270,7 +280,7 @@ func (w *World) LoadAIResidentScripts(path string) (int, error) {
 	programs = append(programs, &residentRebirthScript, &residentForageScript, &residentFreightScript, &residentJiajiaFreightScript,
 		&residentCaptureScript, &residentFoobaScript, &residentFoobaFatherScript, &residentMarjuScript, &residentYamScript, &residentMouseScript, &residentHekiseiScript, &residentForestryPermitScript, &residentHeroShellScript, &residentShellFlowerScript,
 		&residentHeroIslandEntryScript, &residentHeroIslandRescueScript, &residentHeroWaterStoneScript, &residentHeroKameiPoleScript, &residentHeroWindStoneScript, &residentHeroFireStoneScript, &residentHeroFourStonesScript,
-		&residentDarkCaveEntryScript,
+		&escortScript, &trainingPrincessScript, &kiddScript, &ringScript, &residentLovePower, &residentLoveHeart, &residentKrakenScript, &residentKugaVisitScript, &residentKugaScript, &residentSaltScript, &residentDarkCaveEntryScript,
 		&residentDarkCaveMazeScript, &residentDarkCaveUpperScript)
 	w.assistPrograms = programs
 	// A replacement library can change item requirements without changing its size.
@@ -866,6 +876,17 @@ func (w *World) finishResidentScriptWithNote(e *entity, reason string, complete 
 	w.restoreWalkGear(e, run)
 	e.aiActor.goal = ""
 	r.nextScriptTrial = w.now().Add(4 * time.Minute)
+	r.katanConnection = nil
+	if complete && useful && run.fish != nil && run.huntCaught && run.fish.floor == 200 && run.fish.at(e) {
+		for i, pet := range e.pets.Pets {
+			if pet != nil && pet.TempNo == run.fish.temp && w.katanQuestPet(e, i) {
+				r.katanConnection = pet
+				r.katanUntil = r.nextScriptTrial
+				r.intent.Until, r.nextIntent = w.now(), w.now()
+				break
+			}
+		}
+	}
 	r.lastScriptUntil = w.now().Add(20 * time.Minute)
 	if run.entryID == residentCaptureScript.ID {
 		r.nextBabyHunt = w.now().Add(7 * time.Minute)

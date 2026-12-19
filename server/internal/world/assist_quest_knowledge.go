@@ -36,6 +36,9 @@ func (w *World) questKnowledgeFor(e *entity, id string) *questKnowledge {
 		return nil
 	}
 	name := strings.TrimPrefix(id, playerQuestPrefix)
+	if name == kugaVisitID {
+		name = kugaPlan
+	}
 	if name == skyQuest || name == darkTrialQuest || skyWalk(name) {
 		if skyWalk(name) && w.importedAssistRoutes[name].script == nil {
 			return nil
@@ -57,6 +60,17 @@ func (w *World) questKnowledgeFor(e *entity, id string) *questKnowledge {
 		if hint := w.northFlowerHint(e); hint != "" {
 			return &questKnowledge{Quest: residentShellFlowerScript.Title, Level: e.char.Level, FreeBag: w.freeBagSlots(e), Phase: "prepare", Next: hint + "交出贝壳后需重新取得才能进入英雄岛。"}
 		}
+	}
+	if name == sotDReturnGate {
+		p := w.importedAssistRoutes[name].program
+		if p == nil || p.Unavailable != "" || !w.sotDWalkAllowed(e, name) {
+			return nil
+		}
+		live := e.assistTask != nil && e.assistTask.start.ID == name || isResident(e) && e.aiActor.resident.script != nil && e.aiActor.resident.script.entryID == name
+		if !live && e.floor != fishingVillage {
+			return nil
+		}
+		return &questKnowledge{Quest: "萨岛环岛 D · 渔村重返查罕关前", Phase: "route", Next: "保留第十一站检查石，步行到阿布七层（29,40），向北挑战查罕。胜利后在（29,37）继续前往盗贼洞窟，不要重新报名。", Level: e.char.Level, FreeBag: w.freeBagSlots(e)}
 	}
 	if name == sotApproach && w.sotApproachReady() {
 		return &questKnowledge{Quest: sotApproachTitle, Phase: "route", Next: sotApproachHint, Level: e.char.Level, FreeBag: w.freeBagSlots(e)}
@@ -117,7 +131,7 @@ func (w *World) questKnowledgeFor(e *entity, id string) *questKnowledge {
 		return w.samugirStoreKnowledge(e, w.samugirStoreEntry(e))
 	case "marju-approach":
 		return w.marjuApproachKnowledge(e)
-	case "forestry-permit", foobaPlan, foobaFatherPlan, marlonFlightID:
+	case princessTraining, princessEscort, princessKidd, princessRing, lovePower, loveHeart, krakenPlan, kugaPlan, saltPlan, "forestry-permit", foobaPlan, foobaFatherPlan, marlonFlightID:
 		return w.activityKnowledge(e, name)
 	case "cedar-bracelet":
 		return w.cedarKnowledge(e, nil)
@@ -203,7 +217,7 @@ func (w *World) observedQuestExchange(p activities.Plan, step activities.Step) b
 // quest entries, never a title or destination.
 // These aliases supply context only and must not select an execution plan.
 func importedQuestGuide(id string) string {
-	if skyWalk(id) || sealWalk(id) || wellWalk(id) {
+	if skyWalk(id) || sealWalk(id) || wellWalk(id) || id == sotDReturnGate {
 		return id
 	}
 	if shinzoGuideID(id) || sceneryLevel(id) != 0 {
@@ -518,6 +532,28 @@ func (w *World) activityPlanKnowledge(e *entity, plan activities.Plan) *questKno
 			k.Next = plan.Title + "阶段已完成，无需重复执行"
 		}
 		switch name {
+		case princessTraining:
+			k.Next = kiddScript.Purpose
+		case princessEscort:
+			k.Next = "已领伊蕾丝，练到 50 级再找吉德，交付前请确认宠物栏"
+		case princessKidd:
+			k.Next = ringScript.Purpose
+		case princessRing:
+			k.Next = "已持有水魔法戒指"
+		case lovePower, loveHeart:
+			k.Next = plan.Title + "已完成，手环只能领取一次"
+		case krakenPlan:
+			k.Next = "已找到小水怪。带上不可思议的贝壳去找水怪克拉肯，交宠前请核对宠位。"
+			if e.eventDone(89) {
+				k.Next = "已经帮助小水怪回家。"
+			}
+		case kugaPlan:
+			k.Next = w.kugaAfterEigior(e)
+		case saltPlan:
+			k.Next = "已向比兹打听岩盐。回地城可找沙尔特了解寻药委托，交药前确认哈罗的香草用途。"
+			if e.eventDone(87) {
+				k.Next = "寻药已完成。先核对采盐证和岩盐，勿重复交香草。"
+			}
 		case shellFlowerPlan:
 			if !w.hasItem(e, 2415) {
 				k.Next = w.flowerRecoveryHint(e)
@@ -557,6 +593,8 @@ func (w *World) activityPlanKnowledge(e *entity, plan activities.Plan) *questKno
 			switch name {
 			case heroWaterStonePlan:
 				k.Next = "请核对英雄岛前传、四圣石委托和当前所在位置，暂未找到涛之圣石的可行步骤"
+			case princessTraining, princessEscort, princessKidd, princessRing, lovePower, loveHeart, kugaPlan, saltPlan:
+				k.Next = w.playerAssistUnavailable(e, plan)
 			case "forestry-permit":
 				k.Next = "请核对采伐委托和所在位置，初次办证从乌鲁力村找樵夫巴尔开始"
 			case foobaFatherPlan:

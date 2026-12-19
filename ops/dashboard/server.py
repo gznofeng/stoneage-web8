@@ -566,6 +566,7 @@ HUMAN_MILESTONES = {
     ("真人合作", "收到真人队长支援后买到回复药"): "aid_stocked",
     ("真人合作", "带着回复药加入真人队长的队伍"): "aid_joined",
     ("组队", "响应玩家邀请，加入练级队"): "joined",
+    **{("组队", f"响应真人第 {tier} 级召集并在渔村入队"): "joined" for tier in range(1, 5)},
     ("学习", "跟随真人走过原生公共路线，获胜并得到经验后记入共用路线"): "learned",
     ("陪练回队", "原真人在等待期内再次召集，同一陪练回来会合"): "returned",
 }
@@ -900,7 +901,7 @@ BBS_BOARDS = (
     ("trade", "交易", "居民摆摊时发帖：在哪里、卖什么、标价多少"),
     ("team", "组队", "居民组成练级队时发帖：在哪里、几个人、等级范围"),
     ("help", "求助", "居民请人帮忙时发帖：挑战首领找援手，或缺回复药请求补给"),
-    ("chat", "闲聊", "日常交流（居民暂未发帖）"),
+    ("chat", "闲聊", "居民的练宠记录与任务筹款实测"),
 )
 BBS_RESULTS = {"good": ("效果相符", "mint"), "poor": ("效果偏低", "gold"), "fail": ("没有成功", "red")}
 BBS_FRESH = 6 * 3600  # residents stop reading a post after this (residentBBSFresh)
@@ -1180,6 +1181,23 @@ def bbs_guide_fields(exp):
 
 def bbs_view(post, now):
     training, event = post.get("training"), bbs_supply_event(post.get("event"))
+    if isinstance(event, dict) and (event.get("kind") == "quest_fare_v1" or "fare" in event):
+        fare, title, created = event.get("fare"), event.get("target"), post.get("created")
+        if (post.get("board") != "chat" or post.get("v") != 1 or event.get("kind") != "quest_fare_v1"
+                or training is not None or post.get("experience") is not None or event.get("camp") is not None
+                or not isinstance(fare, dict) or not isinstance(title, str) or not title.strip()
+                or not isinstance(fare.get("quest"), str) or not fare["quest"]
+                or not isinstance(fare.get("revision"), str) or not re.fullmatch("[0-9a-f]{64}", fare["revision"])
+                or type(created) is not int or not 0 < created <= now):
+            raise ValueError("malformed fare report")
+        stale = now - created >= BBS_FRESH
+        return {"id": bbs_int(post.get("id")), "line": bbs_int(post.get("line")), "author": "匿名居民",
+                "created": created, "title": f"{title} · 筹足路费后完成任务",
+                "facts": ["一名居民通过采猎补给流程筹足路费，接回并完成了原任务。"],
+                "summary": "出发前先核对已有羽毛和差额，留足治疗费与补给钱。可先卖多余物品，再决定是否需要打猎。",
+                "experienceStatus": "历史记录" if stale else "单次实测", "stale": stale, "event": True,
+                "adopted": 0, "results": {"good": 0, "poor": 0, "fail": 0}, "adoptions": [],
+                "support": 0, "oppose": 0, "points": 0, "score": ""}
     # Supply requests must never fall through to training or stall rendering.
     if isinstance(event, dict) and event.get("kind") == "supplies":
         if post.get("board") != "help" or training is not None or not isinstance(event.get("floorName", ""), str):
@@ -1262,6 +1280,7 @@ def resident_forum(path, now=None):
             rows, available = [], False
         guides = {}
         live_guides = {}
+        identities = {}
         for storage_key, raw in rows:
             try:
                 post = json.loads(raw, object_pairs_hook=BBSObject)
@@ -1281,6 +1300,7 @@ def resident_forum(path, now=None):
                              storage_key == f"bbs:post:{line}:{board}:{seq % BBS_RING:03}")
                 if valid_id:
                     identity = (line, post_id)
+                    identities[identity] = identities.get(identity, 0) + 1
                     if ambiguous or board != "experience":
                         guides[identity] = None
                     else:
@@ -1304,11 +1324,13 @@ def resident_forum(path, now=None):
                 if not ambiguous and board != "experience" and board in posts and bbs_int(post_id) > 0:
                     view = bbs_view(post, now)
                     # Only the original slot receives settlement updates.
-                    if "aidStatus" in view and not live_slot:
+                    if ("aidStatus" in view or "experienceStatus" in view) and not live_slot:
                         continue
                     posts[board].append(view)
             except Exception:  # noqa: BLE001 - any malformed post is skipped, not fatal
                 continue
+        posts["chat"] = [v for v in posts["chat"] if "experienceStatus" not in v
+                         or identities.get((v["line"], v["id"])) == 1]
         posts["experience"].extend(view for identity, view in live_guides.items()
                                    if guides[identity] is not None)
     boards, totals = [], {"posts": 0, "adopted": 0, "good": 0, "poor": 0, "fail": 0}
@@ -1435,6 +1457,8 @@ def planner_totals(reported, line_count):
     flights = [m for m in models if valid(m, ("flights_paid", "flights_advanced"))
                and m["flights_advanced"] <= m["flights_paid"]]
     forum = []
+    stages = []
+    stage_keys = ("requests", "replies", "dispatched", "paid", "advanced")
     other_paid = other_advanced = 0
     for m in flights:
         f = m.get("forum_flights")
@@ -1445,6 +1469,16 @@ def planner_totals(reported, line_count):
             # Missing forum detail cannot establish a non-forum order.
             other_paid += m["flights_paid"] - f["paid"]
             other_advanced += m["flights_advanced"] - f["advanced"]
+            # Older forum receipts start at payment. Keep a separate cohort
+            # so their payments never get paired with another line's offers.
+            if (valid(f, stage_keys)
+                    and f["paid"] <= f["dispatched"] <= f["replies"] <= f["requests"] <= m["calls"]
+                    and m["flights_paid"] - f["paid"] <= m["dispatched"] - f["dispatched"]
+                    <= m["calls"] - f["replies"]):
+                stages.append(f)
+    total["forum_flight_stages"] = dict(lines=len(stages), **{
+        k: sum(f[k] for f in stages) for k in stage_keys
+    }) if stages else None
     total["other_flights"] = dict(lines=len(forum), paid=other_paid, advanced=other_advanced) if forum else None
     total["flights"] = dict(lines=len(flights), paid=sum(m["flights_paid"] for m in flights),
                             advanced=sum(m["flights_advanced"] for m in flights)) if flights else None
@@ -1461,6 +1495,28 @@ def planner_totals(reported, line_count):
     total["training"] = dict(lines=len(training), **{
         k: sum(m["training_" + k] for m in training) for k in keys
     }) if training else None
+    # Each training offer has at most one remedy. Validate both the
+    # evidence-backed subset and the remainder on the same process.
+    stages = ("offers", "replies", "dispatched", "progressed")
+    actions = ("sale", "practice")
+    forum_training = []
+    for m in training:
+        group = m.get("forum_training")
+        if not isinstance(group, dict) or not all(valid(group.get(a), stages) for a in actions):
+            continue
+        sale, practice = group["sale"], group["practice"]
+        if any(g["progressed"] > g["dispatched"] or g["dispatched"] > g["replies"]
+               or g["replies"] > g["offers"] for g in (sale, practice)):
+            continue
+        routes = m["training_route_starts"] - sale["progressed"]
+        levels = m["training_pet_levels"] - practice["progressed"]
+        prepared = m["training_preparations"] - sale["dispatched"] - practice["dispatched"]
+        offered = m["training_offers"] - sale["offers"] - practice["offers"]
+        if min(routes, levels) >= 0 and routes + levels <= prepared <= offered:
+            forum_training.append(group)
+    total["forum_training"] = dict(lines=len(forum_training), **{
+        a: {k: sum(g[a][k] for g in forum_training) for k in stages} for a in actions
+    }) if forum_training else None
     # A purchase callback can precede a timeout of the same trip.
     # Only failed trips and actual withdrawals are disjoint dispatches.
     fields = ("supplies_bought", "supplies_withdrawn", "supply_failed", "supply_gold")
@@ -1473,6 +1529,31 @@ def planner_totals(reported, line_count):
                            withdrawn=sum(m["supplies_withdrawn"] for m in supplies),
                            failed=sum(m["supply_failed"] for m in supplies),
                            gold=sum(m["supply_gold"] for m in supplies)) if supplies else None
+    # Only a request carrying a peer's completion can start this chain.
+    # The model omits zero forage totals, but reports all six peer counters together.
+    fields = ("requests", "forage_replies", "trips", "funded", "resumed", "completed")
+    fares = []
+    for m in models:
+        fare = m.get("peer_fare")
+        if not valid(fare, fields):
+            continue
+        trips, funded, resumed = (m.get("forage_" + k, 0) for k in ("trips", "funded", "resumed"))
+        # Expiry was added later. Where reported it excludes funding on the same trip.
+        expired = m.get("forage_expired_short", 0)
+        peer_expired = fare.get("expired_short", 0)
+        if not all(type(n) is int for n in (trips, funded, resumed, expired, peer_expired)):
+            continue
+        if (fare["completed"] <= fare["resumed"] <= fare["funded"] <= fare["trips"]
+                <= fare["forage_replies"] <= fare["requests"] <= m["calls"]
+                and fare["resumed"] <= resumed <= funded <= trips <= m["dispatched"] <= m["calls"]
+                and 0 <= peer_expired <= expired and fare["funded"] + peer_expired <= fare["trips"]
+                and fare["funded"] <= funded
+                and funded - fare["funded"] + expired - peer_expired <= trips - fare["trips"]
+                <= m["calls"] - fare["forage_replies"]):
+            fares.append(fare)
+    total["peer_fare"] = dict(lines=len(fares), **{
+        k: sum(f[k] for f in fares) for k in fields
+    }) if fares else None
     # The planner records exactly one reason per stale call. Only a reply
     # can reach option revalidation, so these reasons must be zero before it.
     state = ("event", "floor", "life", "goal", "intent_until", "busy")

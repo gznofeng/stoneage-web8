@@ -1,6 +1,7 @@
 package world
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -196,10 +197,14 @@ func TestScriptHelpResidentMissingFeatherFlight(t *testing.T) {
 					want := ScriptHelpStats{Requested: 1, Valid: 1, Selected: 1, Handback: 1}
 					if mode == "fare-expired" || mode == "proof-revised" || mode == "mixed-revised" {
 						want = ScriptHelpStats{Requested: 1, WithFeatherProof: 1, Handback: 1}
-						want.FeatherProof.Requested = 1
+						want.FeatherProof = scriptHelpUsage{Requested: 1, FillOffered: 1, ModelFill: 1}
+					}
+					if mode == "mixed-revised" {
+						want.FeatherPriceConflict = want.FeatherProof
+						want.FeatherNeedsRecheck = want.FeatherProof
 					}
 					if withFare {
-						want.ForumFareWarning.Requested = 1
+						want.ForumFareWarning = scriptHelpUsage{Requested: 1, FillOffered: 1, ModelFill: 1}
 					}
 					if mode == "expired" {
 						want = ScriptHelpStats{Requested: 1, Timeout: 1, Handback: 1}
@@ -241,7 +246,7 @@ func TestScriptHelpResidentMissingFeatherFlight(t *testing.T) {
 					if e.assistTask != task || task.state != "paused" || e.char.Gold != startingGold || w.contractItemCount(e, item) != 0 || w.aiActors.scriptHelp.Resident.Executed != 0 {
 						t.Error("withdrawn evidence did not stop checkout")
 					}
-					if got := w.aiActors.scriptHelp.Resident.ForumFeatherUse; got != (scriptHelpUsage{Requested: 1, Fill: 1}) {
+					if got := w.aiActors.scriptHelp.Resident.ForumFeatherUse; got != (scriptHelpUsage{Requested: 1, FillOffered: 1, ModelFill: 1, Fill: 1}) {
 						t.Errorf("withdrawn evidence credited: %+v", got)
 					}
 					return
@@ -251,15 +256,22 @@ func TestScriptHelpResidentMissingFeatherFlight(t *testing.T) {
 					return
 				}
 				want := ScriptHelpStats{Requested: 1, Valid: 1, Selected: 1, Executed: 1}
+				paid := scriptHelpUsage{Requested: 1, FillOffered: 1, ModelFill: 1, Fill: 1, Executed: 1, FillExecuted: 1}
 				if withFare {
-					want.ForumFareWarning = scriptHelpUsage{Requested: 1, Fill: 1, Executed: 1}
+					want.ForumFareWarning = paid
 				}
 				if peer {
-					want.ForumFeatherUse = scriptHelpUsage{Requested: 1, Fill: 1, Executed: 1}
+					want.ForumFeatherUse = paid
 				}
 				if withProof {
 					want.WithFeatherProof = 1
-					want.FeatherProof = scriptHelpUsage{Requested: 1, Fill: 1, Executed: 1}
+					want.FeatherProof = paid
+				}
+				if mixed || mode == "price-conflict" {
+					want.FeatherPriceConflict = paid
+				}
+				if mixed || mode == "unverified" {
+					want.FeatherNeedsRecheck = paid
 				}
 				if got := w.aiActors.scriptHelp.Resident; got != want {
 					t.Errorf("before flight %+v", got)
@@ -276,14 +288,25 @@ func TestScriptHelpResidentMissingFeatherFlight(t *testing.T) {
 				}
 				want.Advanced++
 				if withFare {
+					want.ForumFareWarning.FillAdvanced = 1
 					want.ForumFareWarning.Advanced++
 				}
 				if peer {
+					want.ForumFeatherUse.FillAdvanced = 1
 					want.ForumFeatherUse.Advanced++
 				}
 				if withProof {
 					want.AdvancedWithFeatherProof = 1
+					want.FeatherProof.FillAdvanced = 1
 					want.FeatherProof.Advanced = 1
+				}
+				if mixed || mode == "price-conflict" {
+					want.FeatherPriceConflict.FillAdvanced = 1
+					want.FeatherPriceConflict.Advanced = 1
+				}
+				if mixed || mode == "unverified" {
+					want.FeatherNeedsRecheck.FillAdvanced = 1
+					want.FeatherNeedsRecheck.Advanced = 1
 				}
 				if w.aiActors.scriptHelp.Resident != want || task.help.progress != nil {
 					t.Errorf("flight %+v", w.aiActors.scriptHelp)
@@ -345,4 +368,31 @@ func TestScriptHelpForumFareScope(t *testing.T) {
 			t.Error("expired report")
 		}
 	})
+}
+
+func TestScriptHelpFeatherWarningsJSON(t *testing.T) {
+	var stats ScriptHelpStats
+	q := assistHelpRequest{stats: &stats, fills: &sharedFillCounts{}}
+	q.plan.FeatherPriceConflict = "private-price"
+	q.plan.FeatherNeedsRecheck = "private-history"
+	q.recordRequest()
+	q.recordModelFill()
+	raw, err := json.Marshal(stats)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Read just the two nested groups. Totals are scalar counters.
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "private") || fields["feather_proof"] != nil {
+		t.Fatalf("unexpected evidence in %s", raw)
+	}
+	for _, key := range []string{"feather_price_conflict", "feather_needs_recheck"} {
+		var got scriptHelpUsage
+		if err := json.Unmarshal(fields[key], &got); err != nil || got != (scriptHelpUsage{Requested: 1, FillOffered: 1, ModelFill: 1}) {
+			t.Fatalf("unexpected %s in %s", key, raw)
+		}
+	}
 }

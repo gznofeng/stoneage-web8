@@ -68,7 +68,7 @@ func (w *World) AssistCatalogRequest(charID, checkSeq int) {
 		jan, _ := w.janEntry(e)
 		mail, _ := w.goayaMailEntry(e)
 		herb, _ := w.haroEntry(e)
-		entries = append(entries, jot, w.sotEntry(e), w.radishEntry(e), w.radishTradeEntry(e), herb, mail, gems, w.cedarEntry(e), w.mineEntry(e), w.yamTripEntry(e), w.samugirStoreCatalog(e), w.marjuApproachEntry(e), w.mengCatalogEntry(e), w.dreamCatalog(e), w.antelopeCatalog(e), w.compassPrizeEntry(e), sadon, rex, jan, bon, paru, w.ranchEntry(e))
+		entries = append(entries, jot, w.sotEntry(e), w.radishEntry(e), w.radishTradeEntry(e), herb, mail, gems, w.cedarEntry(e), w.mineEntry(e), w.yamTripEntry(e), w.samugirStoreCatalog(e), w.marjuApproachEntry(e), w.mengCatalogEntry(e), w.dreamCatalog(e), w.antelopeCatalog(e), w.compassPrizeEntry(e), w.formationEntry(e), sadon, rex, jan, bon, paru, w.ranchEntry(e))
 		if a, _ := w.blueEntry(e); a.ID != "" {
 			entries = append(entries, a)
 		}
@@ -117,6 +117,15 @@ func (w *World) AssistCatalogRequest(charID, checkSeq int) {
 				entries = append(entries, w.playerJourneyEntry(e, journey))
 			}
 		}
+		if e.aiActor == nil && !e.eventDone(35) {
+			entries = append(entries, w.katanVisitEntry(e))
+		}
+		if w.hasFishToTrain(e) {
+			entries = append(entries, w.fishAbuEntry(e, false))
+			if e.floor == 200 {
+				entries = append(entries, w.fishAbuEntry(e, true))
+			}
+		}
 		entries = w.appendKatanHunts(entries, e)
 		if _, _, ok := w.playerCaptureDestination(doctorKatanSpot.assistID()); ok {
 			entries = append(entries, w.doctorHuntEntry(e))
@@ -132,8 +141,31 @@ func (w *World) AssistCatalogRequest(charID, checkSeq int) {
 			entries = append(entries, flight)
 		}
 		for _, plan := range residentActivities {
+			if plan.ID == kugaVisitID {
+				continue
+			}
 			entry := proto.AssistScript{ID: playerQuestPrefix + plan.ID, Title: plan.Title, Category: "任务",
 				Purpose: "按角色实际进度执行原生任务", Native: true, ConfirmPet: playerAssistNeedsPetConfirmation(e, plan)}
+			if script := princessScript(plan.ID); script != nil {
+				entry.Folder = "版本任务 › 4.0"
+				entry.Purpose = script.Purpose
+			}
+			if lovePlan(plan.ID) {
+				entry.Folder = "版本任务 › 3.0"
+				entry.Purpose = lovePurpose
+			}
+			if plan.ID == krakenPlan {
+				entry.Folder = "版本任务 › 3.0"
+				entry.Purpose = residentKrakenScript.Purpose
+			}
+			if plan.ID == kugaPlan {
+				entry.Folder = "版本任务 › 3.0"
+				entry.Purpose = residentKugaScript.Purpose
+			}
+			if plan.ID == saltPlan {
+				entry.Folder = "版本任务 › 3.0"
+				entry.Purpose = residentSaltScript.Purpose
+			}
 			if plan.ID == shellFlowerPlan {
 				entry.Folder = "版本任务 › 1.82"
 				entry.Purpose = residentShellFlowerScript.Purpose
@@ -180,6 +212,9 @@ func (w *World) AssistCatalogRequest(charID, checkSeq int) {
 				entry.Purpose = "按原生任务进度执行。采矿时优先留出背包空间收集任务矿石。"
 			}
 			entry.Steps = playerAssistPlanDisplaySteps(plan)
+			if lovePlan(plan.ID) {
+				slices.Reverse(entry.Steps)
+			}
 			w.describeAssistQuestStep(e, plan, &entry)
 			if plan.ID == marjuPlan && entry.GoldBudget == sotReturnPrice && w.north34StoredFare(e) {
 				entry.Purpose += " 可选在萨村落地时花 2000 石币补一张换花用的萨村单人羽毛。"
@@ -331,6 +366,8 @@ func (w *World) describeAssistQuestStep(e *entity, plan activities.Plan, entry *
 	switch {
 	case plan.ID == shellFlowerPlan && e.eventDone(2) && !w.hasItem(e, 2415):
 		entry.Reason = w.flowerRecoveryHint(e)
+	case plan.ID == kugaPlan && w.nativeActivityComplete(e, plan):
+		entry.Reason = "带路已结束。" + w.kugaAfterEigior(e)
 	case w.nativeActivityComplete(e, plan):
 		entry.Reason = "这个角色已经完成任务"
 	case questApproachOnly(e, plan):

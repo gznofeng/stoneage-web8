@@ -82,8 +82,9 @@ type entity struct {
 	stepTokens           float64
 	lastStep             time.Time
 	npc                  *data.NPC // NPC 才有：对话行为与内容
-	follow               *entity   // 溜着的宠物（地上的 "pet" 物件，petfollow.go；CHAR_WORKPETFOLLOW）
-	evWarp               int       // 任务交换 NPC 的 NpcWarp 下一个位置的序号（CHAR_WORK_EVENTWARP，0 当 1）
+	savingFollowTalk     bool
+	follow               *entity // 溜着的宠物（地上的 "pet" 物件，petfollow.go；CHAR_WORKPETFOLLOW）
+	evWarp               int     // 任务交换 NPC 的 NpcWarp 下一个位置的序号（CHAR_WORK_EVENTWARP，0 当 1）
 	professionEncounter  professionEncounterEffect
 	professionBattle     map[int]*professionBattleStat // 本场战斗的职业技能使用与熟练度增量，战斗结束结算
 	cep                  int                           // 遇敌值（原版 CONNECT_get_CEP）
@@ -548,6 +549,7 @@ func (w *World) Enter(c store.Character, cl Client) {
 		w.notifyLoginLogout(e, true) // 名片上的在线
 		w.deliverStoredMails(e)      // MessageFlush
 		w.returnAwayPets(e)
+		w.restoreFollowingPet(e)
 		w.resumeAngelOffer(e)
 		w.offerAssistCheckpoint(e) // #659
 		if e.gm {
@@ -649,7 +651,11 @@ func (w *World) leave(e *entity) {
 	w.dropItemsAtLogout(e)
 	w.leaveParty(e, true) // _CHAR_logout：CHAR_DischargeParty
 	if o := w.followPetOf(e); o != nil {
-		w.pickupFollowPet(e, o) // 下线收回溜着的宠物（栏位满了就留在地上，回来还能右键收回）
+		if !w.pickupFollowPet(e, o) {
+			// Keep the full-roster follower in the owner's save only.
+			w.removeGround(o)
+			e.follow = nil
+		}
 	}
 	w.removeFromFloor(e)
 	delete(w.players, e.id)
@@ -711,7 +717,7 @@ func (w *World) movePlayer(e *entity, x, y, dir int) {
 	if ok {
 		nx, ny = e.x+MOVE[dir][0], e.y+MOVE[dir][1]
 		ok = w.game.Tiles.Walkable(f, nx, ny)
-		if ok && w.blockedByGround(e.floor, nx, ny) {
+		if ok && (!w.game.Tiles.ClearStepSides(f, x, y, nx, ny) || w.blockedByGround(e.floor, nx, ny)) {
 			e.dir = dir
 			ok = false
 		}
@@ -1528,6 +1534,9 @@ func (w *World) tell(e *entity, rest string, color int) {
 func (w *World) addToFloor(e *entity) {
 	if w.floors[e.floor] == nil {
 		w.floors[e.floor] = map[int]*entity{}
+	}
+	if e.floor == 60212 && krakenEligible(e) {
+		w.returnKrakenKeeper()
 	}
 	w.floors[e.floor][e.id] = e
 	w.markTileArrival(e)

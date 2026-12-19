@@ -622,14 +622,14 @@ const compassParts = ["quest:compass-guardians", "quest:compass-summit", "quest:
 // quest or a single step, even when they share the same version folder.
 const sotLines = [
   ["C", ["sot-c1-to-c2", "s2-3bb8e4bc7e27", "s2-3bb8e4bc7e27-p230", "sot-c3-to-c4", "sot-c4-to-c5", "s2-3bb8e4bc7e27-p570", "s2-a9c9f7b8e829", "sot-c5-to-c6", "sot-c6-to-c7", "sot-c7-to-c8", "sot-c8-to-c9", "sot-c9-via-katan", "sot-c9-via-sa", "sot-c9-to-c10", "sot-c10-to-c11", "sot-c11-to-c12", "s2-a9c9f7b8e829-p2342"]],
-  ["D", ["sot-d0-to-d1", "sot-d1-to-d2", "sot-d2-to-d3", "sot-d3-via-sa", "sot-d4-to-katan", "s2-d920df65e05f-p771", "sot-d5-to-mine", "s2-43788513dec5", "sot-d6-via-sa", "sot-d7-to-d8", "s2-d920df65e05f-p1048", "sot-d8-to-d9", "s2-43788513dec5-p1015", "sot-d9-to-d10", "sot-d10-via-marina", "s2-43788513dec5-p1437", "sot-d10-to-guard", "sot-guard-to-d11", "sot-d11-to-d12", "sot-marina-to-d12", "sot-sa-to-d12", "sot-d12-to-marina", "sot-marina-to-prize"]]
+  ["D", ["sot-d0-to-d1", "sot-d1-to-d2", "sot-d2-to-d3", "sot-d3-via-sa", "sot-d4-to-katan", "s2-d920df65e05f-p771", "sot-d5-to-mine", "s2-43788513dec5", "sot-d6-via-sa", "sot-d7-to-d8", "s2-d920df65e05f-p1048", "sot-d8-to-d9", "s2-43788513dec5-p1015", "sot-d9-to-d10", "sot-d10-via-marina", "s2-43788513dec5-p1437", "sot-d10-to-guard", "sot-d11-return-to-guard", "sot-guard-to-d11", "sot-d11-to-d12", "sot-marina-to-d12", "sot-sa-to-d12", "sot-d12-to-marina", "sot-marina-to-prize"]]
 ].map(([line, routes]) => ({
   title: "萨岛环岛 SOT-" + line, aliases: "萨伊那斯 检查石", ordered: true, routes,
   walks: line === "C" ? [
     ["quest:sot-C-9", "sot-c9-via-katan", "萨岛环岛 SOT-C · 卡坦到第九站"],
     ["quest:sot-C-9", "sot-c9-via-sa", "萨岛环岛 SOT-C · 萨村到第九站"],
     ...["sot-c1-to-c2", "s2-3bb8e4bc7e27-p230", "sot-c3-to-c4", "sot-c4-to-c5", "sot-c5-to-c6", "sot-c6-to-c7", "sot-c7-to-c8", "sot-c8-to-c9", "sot-c9-to-c10", "sot-c10-to-c11", "sot-c11-to-c12"]
-    .map((id, i) => ["quest:sot-C-" + (i + 2), id])] : [["quest:sot-D-1", "quest:sot-D-1-buy", "补购返程羽毛"], ["quest:sot-D-1", "sot-d0-to-d1"], ["quest:sot-D-2", "sot-d1-to-d2"], ["quest:sot-D-3", "sot-d2-to-d3"], ["quest:sot-D-4", "quest:sot-D-4-buy", "补购返程羽毛"], ["quest:sot-D-4", "sot-d3-via-sa"], ["quest:sot-D-5", "sot-d4-to-katan", "出井到卡坦"], ["quest:sot-D-5", "s2-d920df65e05f-p771", "卡坦村到第五站"], ["quest:sot-D-6", "quest:sot-D-6-buy", "补购返程羽毛"], ["quest:sot-D-6", "sot-d5-to-mine", "萨村到坑道"], ["quest:sot-D-6", "s2-43788513dec5", "坑道到第六站"], ["quest:sot-D-7", "quest:sot-D-7-buy", "补购返程羽毛"], ["quest:sot-D-7", "sot-d6-via-sa", "萨村到第七站"], ["quest:sot-D-8", "sot-d7-to-d8", "第七站到第八站"], ["quest:sot-D-9", "sot-d8-to-d9", "第八站到第九站"], ["quest:sot-D-10", "quest:sot-D-10-buy", "补购返程羽毛"], ["quest:sot-D-10", "sot-d9-to-d10", "第九站步行到第十站"], ["quest:sot-D-10", "sot-d10-via-marina", "渔村到第十站"], ["quest:sot-D-11", "sot-d10-to-guard", "第十站到查罕关前"], ["quest:sot-D-11", "sot-guard-to-d11", "查罕关后到第十一站"],
+    .map((id, i) => ["quest:sot-C-" + (i + 2), id])] : [["quest:sot-D-1", "quest:sot-D-1-buy", "补购返程羽毛"], ["quest:sot-D-1", "sot-d0-to-d1"], ["quest:sot-D-2", "sot-d1-to-d2"], ["quest:sot-D-3", "sot-d2-to-d3"], ["quest:sot-D-4", "quest:sot-D-4-buy", "补购返程羽毛"], ["quest:sot-D-4", "sot-d3-via-sa"], ["quest:sot-D-5", "sot-d4-to-katan", "出井到卡坦"], ["quest:sot-D-5", "s2-d920df65e05f-p771", "卡坦村到第五站"], ["quest:sot-D-6", "quest:sot-D-6-buy", "补购返程羽毛"], ["quest:sot-D-6", "sot-d5-to-mine", "萨村到坑道"], ["quest:sot-D-6", "s2-43788513dec5", "坑道到第六站"], ["quest:sot-D-7", "quest:sot-D-7-buy", "补购返程羽毛"], ["quest:sot-D-7", "sot-d6-via-sa", "萨村到第七站"], ["quest:sot-D-8", "sot-d7-to-d8", "第七站到第八站"], ["quest:sot-D-9", "sot-d8-to-d9", "第八站到第九站"], ["quest:sot-D-10", "quest:sot-D-10-buy", "补购返程羽毛"], ["quest:sot-D-10", "sot-d9-to-d10", "第九站步行到第十站"], ["quest:sot-D-10", "sot-d10-via-marina", "渔村到第十站"], ["quest:sot-D-11", "sot-d10-to-guard", "第十站到查罕关前"], ["quest:sot-D-11", "sot-d11-return-to-guard", "渔村重返查罕关前"], ["quest:sot-D-11", "sot-guard-to-d11", "查罕关后到第十一站"],
       ["quest:sot-D-12", "quest:sot-D-12-buy", "补购返程羽毛"],
       ["quest:sot-D-12", "quest:sot-D-12-buy-sa", "补购返程羽毛"],
       ["quest:sot-D-12", "sot-d11-to-d12", "第十一站步行到第十二站"],
@@ -659,6 +659,11 @@ const versionRoles = new Map([
   ...compassParts.map(id => [id, "单段"]),
   ["quest:eden-white-radish", "单段"],
   ["quest:eden-radish-trade", "单段"],
+  ["quest:kraken-rescue", "单段"],
+  ["quest:princess-escort", "单段"], ["quest:princess-training", "单段"], ["quest:princess-kidd", "单段"], ["quest:princess-ring", "单段"],
+  ["quest:love-power", "连做"], ["quest:love-heart", "连做"],
+  ["quest:kuga-journey", "目标"],
+  ["quest:salt-merchant", "目标"],
   ["quest:jiajia-mouse", "目标"],
   ["quest:haro-herb", "目标"], ["quest:jot-a", "目标"], ["quest:jot-b", "目标"],
 ]);
@@ -854,10 +859,10 @@ const taskGroups = [
     prep: ["quest:forestry-permit", "quest:hero-kamei-pole"],
     hint: "先选连做查看进度和缺项。需要单独备料时，选下方的准备脚本。" },
   // Keep handoffs in story order, even if a later route is closer.
-  { title: "金飞航空", handoff: "airline", ordered: true, prep: [preparedFish], routes: [
+  { title: "金飞航空", handoff: "airline", ordered: true, finish: ["quest:airline-formation"], prep: [preparedFish], routes: [
     ...airlineFish.keys(), "s2-a56fc31e6126", "s2-07e5407727dd", "s2-7c9967613968", "s2-c8386b321425",
     "s2-283d64a4835a", "s2-84e84d2df025", "s2-989cc32a8c74"],
-    hint: "按进度选一段。抓飞龙后回福村，坐加美航空到米兰达机场，找克拉克拿推荐函。进公司先换捕捉说明书，再核对要交的飞龙。过阵、打老大和交付由你操作。" },
+    hint: "按进度选一段。抓飞龙后回福村，坐加美航空到米兰达机场，找克拉克拿推荐函。进公司先换捕捉说明书，再核对要交的飞龙。金刚阵可选连续挑战。打老大和交付由你操作。" },
   { title: "红暴任务", handoff: "red-rex", ordered: true, parts: ["quest:hero-island-rescue", "quest:hero-water-stone", "quest:hero-fire-stone"], routes: [
     "s2-dff4ea3ecc0e", "s2-eb5a6bc1d187", "s2-11a8c1c282ae", "s2-07e5407727dd", "s2-3e6d2af1dcb6"],
     hint: "寻找失踪的孙女可做到龙王。涛之圣石可接公文任务，炎之圣石可接换钥匙与乘机。带路段到站即停。埋好守护后自行回福村，确认票价再乘机，到米兰达机场后选取石路线。" },
@@ -888,7 +893,13 @@ const taskGroups = [
       "s2-2854421f3e55", "seal-water", "seal-fire", "seal-wind", "s2-e40d2567176b"],
     hints: ["从福村直接走到水池，离队面向水池（10,9），在附近频道说「地为界水为凭火为引风为信」。", "已在海底通道可从这里续走，到地图 40 水池旁离队面向水池（10,9），在附近频道说「地为界水为凭火为引风为信」。", "穿过入口迷宫后，单人找地精灵（21,15）。确认她请你帮助十年前的地震才进大厅，若提到天空之岛请先核对任务进度。",
       "从大厅下到材料区一层打材料，按地、水、火、风的顺序收集。", "二层打水原石或水之宝石。", "三层打火原石或火之宝石。", "四层打风原石或风之宝石。带四色原石才会出宝石。", "备齐材料后从一层返回大厅，换装备或挑战由你决定。"] },
-  { title: "水城水怪", parts: ["assa-06da460b2694"], routes: ["s2-28d8865ed810-walk828",
+  { title: "顽皮公主", aliases: "伊蕾丝 水魔法戒指 娜丽斯 多莉 吉德 阿葵丽雅", ordered: true,
+    parts: ["quest:princess-escort", "quest:princess-training", "quest:princess-kidd", "quest:princess-ring"],
+    routes: ["s2-01f33e83882b", "s2-01f33e83882b-p290", "s2-08b300038183", "s2-08b300038183-p110"],
+    hint: "90 级起，完成任务 4、81、112 后单人从尼克斯城领伊蕾丝，留一个宠位。在萨伊那斯（599,568）开始练到 50 级，建议装备免气回复精灵并启用人宠回复。到风城（96,51）选找吉德。吉德会收走所有符合条件的伊蕾丝，只带一只，设为休息并卸下宠装。核对窗口后自行确认。回尼克斯城找阿葵丽雅领戒指，留一格道具栏。" },
+  { title: "水城水怪", aliases: "巴克 小水怪 克拉肯", finish: ["quest:kraken-rescue"],
+    routeHint: choices => choices.has("quest:kraken-rescue") ? "从水城旅馆找邬莉叶，手动接任务。第二条路线打赢巴克后留一个宠位，在 60212 选战后领宠或直接对话。带不可思议的贝壳找克拉肯，交宠请自行确认。" : "",
+    parts: ["assa-06da460b2694"], routes: ["s2-28d8865ed810-walk828",
       "assa-ef0461910e30", "s2-44976d419fdf-walk828", "s2-a30de9367608"],
     hint: "从水城旅馆找邬莉叶，手动接任务。按所在旅馆选择巴克路线，到站后手动对话挑战。" },
   { title: "阿布洞", routes: ["s2-baaa2b28a61e", "s2-d666e41adbe5"] },
@@ -913,6 +924,18 @@ const taskGroups = [
       if (!this.routes.slice(0, 9).every(id => choices.has(id))) return "只列当前已有的路线。自己做任务从渔村祖父处接委托，帮打者按所处地图选择返程。";
       return "自己做任务时，成人礼后在渔村接委托，先备好返程用的渔村羽毛，再选交通「渔村-福村」。②按所在地图二选一。找库伊领护身符，交给卡卡金宝。单人过门，洞内重新组队。先找新藏领金珠，再打蛙王换黑玉。交玉后再与新藏对话一次。帮打者跟持金珠的队长，返程到新藏处后选⑦出洞。自己完成委托后选⑧回渔村找祖母，预留一个宠位和一个道具格。";
     } },
+  { title: "尼克斯城手环", aliases: "力之手环 心之手环 喀尔斯 莉娜 麦特 卡蜜儿 花贝项链", ordered: true,
+    rewards: ["quest:love-power", "quest:love-heart"],
+    hint: "100 级起，完成金飞后单人找喀尔斯。千年花、草的蔓、柔软的黏土、圣兽之鳞各带一份，留两格。力加攻减敏，心加敏减攻。还花圈后向莉娜说卡蜜儿选力，向麦特说卡蜜儿选心。已选请续走原线。" },
+  { title: "古瓜委托", main: "quest:kuga-journey", aliases: "小小战士大大志向 汉斯 伊吉欧 地城 古瓜", ordered: true,
+    routes: ["s2-c05a159704b2"],
+    routeHint: (_, target, entry) => target && entry?.reason?.startsWith("带路已结束。") ? entry.reason : "",
+    mainHint: "101 级起，完成精灵王、金飞和神秘老人任务后单人从地城出发。香味浓厚的香草、新米、毛蟹、深海鱼、新鲜的贝各带一份，留一个宠位。交料后找汉斯领古瓜，向伊吉欧接取委托即停，不交宠。",
+    hint: "单段只带路到汉斯附近。" },
+  { title: "盐矿委托", main: "quest:salt-merchant", aliases: "沙尔特 比兹 地城 岩盐 采盐证", ordered: true,
+    routes: ["s2-47b1ed0eca88", "s2-300170971948", "s2-300170971948-p27", "s2-e213c7485afe", "s2-1a1ca74050d3"],
+    mainHint: "91 级并完成金飞航空后，单人从地城出发，找沙尔特再找比兹。到比兹处结束。后续寻药、交香草和采盐请自行确认，香草也用于哈罗任务。",
+    hint: "分段带路到站即停，交材料请自行确认。" },
   { title: "偷吃粮食的老鼠", main: "quest:jiajia-mouse", routes: ["s2-6c710877dbd0", "s2-6c710877dbd0-p13", "s2-6c710877dbd0-p25", "s2-851a3c3f5211", "s2-851a3c3f5211-p14", "s2-851a3c3f5211-p20"], hint: "建议50级。带不可思议的贝壳到加加村找帕尔多，留两个背包空位。拿到鼠牙后进村长家打吉比，集齐鼠牙和鼠骨再交任务。" },
   { title: "塔姆塔姆的草药", main: "quest:haro-herb", routes: ["s2-f3bc5f1b10cd"],
     hint: "单人从塔姆塔姆村出发，或在龙洞领奖返加加后带上奖品，从加加步行前往塔姆塔姆。返程优先用单人羽毛，也可用同村集体羽毛。没有羽毛时可确认花 2000 石币购买。带路只走哈罗山五层，取药交付请选择目标。不要指定香草补血。" },
@@ -990,7 +1013,7 @@ export function taskChoices(catalog, handoffs = []) {
   // Older catalogs have no personal fish hint. Preserve their combined entry.
   const splitFish = handoffs.some(h => h.group === "katan-fish");
   const groups = splitFish ? taskGroups.flatMap(group => group.handoff === "airline" ? [
-    { title: "卡坦捉鱼（旧稿金飞捉鱼）", handoff: "katan-fish", ordered: true, prep: [preparedFish], routes: [...airlineFish.keys()], finish: ["capture:223", "capture:224", "capture:222", "capture:221", ...[223, 224, 222, 221].map(n => "quest:katan-train-" + n)] },
+    { title: "卡坦捉鱼（旧稿金飞捉鱼）", handoff: "katan-fish", ordered: true, prep: [preparedFish], routes: [...airlineFish.keys()], finish: ["quest:katan-contact", ...[223, 224, 222, 221].map(n => "quest:katan-site-" + n), "capture:223", "capture:224", "capture:222", "capture:221", "quest:katan-abu", "quest:katan-flight", ...[223, 224, 222, 221].map(n => "quest:katan-train-" + n)] },
     { ...group, prep: [], routes: group.routes.filter(id => !airlineFish.has(id)) },
   ] : [group]) : taskGroups;
   const fixed = groups.flatMap(group => {
@@ -1009,7 +1032,7 @@ export function taskChoices(catalog, handoffs = []) {
     if (!choices.size) return [];
     const target = choices.has(group.main) ? group.main : group.goals?.find(id => choices.has(id) &&
       !catalog.find(e => e.id === id)?.reason) || group.goals?.find(id => choices.has(id)) || "";
-    const label = group.rewards?.some(id => choices.has(id)) ? group.title + "（三选一）" : target ? group.title : group.title + ((group.parts?.some(id => choices.has(id)) || group.finish?.some(id => choices.has(id))) ? "（分段）" :
+    const label = group.rewards?.some(id => choices.has(id)) ? group.title + (group.rewards.length === 2 ? "（二选一）" : "（三选一）") : target ? group.title : group.title + ((group.parts?.some(id => choices.has(id)) || group.finish?.some(id => choices.has(id))) ? "（分段）" :
       group.prep?.some(id => choices.has(id)) ? "（准备）" : "（仅带路）");
     const advice = group.handoff && handoffs.find(h => h.group === group.handoff);
     const fishStarts = ["airline", "katan-fish"].includes(group.handoff) ? [...choices.keys()]
@@ -1032,7 +1055,7 @@ export function taskChoices(catalog, handoffs = []) {
         (choices.has(preparedFish) ? "奇喀喀备羽毛路线缺少时可花 2000 石币补一根，已有单人或集体羽毛就跳过。" : "") +
         (fishStarts.includes("奇喀喀") ? "奇喀喀外有 15–17 级克邦凯斯和邦恩吉。" : "") +
         (fishStarts.some(v => v !== "奇喀喀") ? "洞内有 18–22 级加克拉和加格。" : "") +
-        (group.handoff === "katan-fish" ? "到站后刷新目录核对随身宠物，选择对应抓宠单段，抓到一只即停。到阿布一层（40,7）附近设为战宠，刷新后选练到 25 级，交宠前核对格位。" : "卡坦只收恰好 25 级的鱼。") +
+        (group.handoff === "katan-fish" ? "接委托后可从卡坦或阿布一层步行去抓鱼，去奇喀喀外缺证请在柯奥（86,107）购买 2422。到站后刷新目录核对随身宠物，选择对应抓宠单段，抓到一只即停。抓到后刷新选步行去阿布，奇喀喀外需通行证 2422，也可确认用一张渔村羽毛。到阿布一层（40,7）附近设为战宠，刷新后选练到 25 级，交宠前核对格位。"+(choices.has("quest:katan-contact") ? "在阿布一层或地图 100 选找卡坦，遇愿藏请手动挑战再继续，抵达后自行对话。" : "") : "卡坦只收恰好 25 级的鱼。") +
         (group.handoff === "katan-fish" || fishStarts.length === choices.size ? "" : "航空委托：" + progress)
       : progress;
     const suggested = walk?.[1] || (advice && choices.has(advice.script) ? advice.script : "");
@@ -3771,8 +3794,9 @@ export class FieldAssist {
       this.move(field, [x, y]);
       return;
     }
-    if (!run.neighbor || !field.plainWalkable(...run.neighbor)) {
-      run.neighbor = this.host.directions.map(([dx, dy]) => [x + dx, y + dy]).find(([nx, ny]) => field.plainWalkable(nx, ny));
+    const canWalk = (nx, ny) => field.plainWalkable(nx, ny) && field.canStep(x, y, nx, ny);
+    if (!run.neighbor || !canWalk(...run.neighbor)) {
+      run.neighbor = this.host.directions.map(([dx, dy]) => [x + dx, y + dy]).find(([nx, ny]) => canWalk(nx, ny));
     }
     if (!run.neighbor) return this.finish("旁边没有可走的格子");
     this.move(field, [...run.neighbor]);

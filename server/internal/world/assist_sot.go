@@ -167,10 +167,15 @@ func (w *World) sotEntry(e *entity) proto.AssistScript {
 	switch {
 	case b == 1 && next == 11 && e.floor != s.floor:
 		a.Reason = sotGateHint
+		if e.floor == 10007 && e.y < 39 && !sotVictoryLanding(e) {
+			a.Reason = "已在关北侧，请步行回（29,37），再选「查罕关后到第十一站」。"
+		}
 		if leg := w.sotEleventhWalkOffer(e); leg.ID != "" {
 			a.Reason = "可选「" + leg.Title + "」，无需羽毛。"
 		} else if isResident(e) && e.bus == nil && w.sotChallengeReady(e) && w.sotThievesExits() {
 			a.Reason = ""
+		} else if e.floor == fishingElderHouse {
+			a.Reason = "持第十一站检查石走出记录点，回渔村选「渔村重返查罕关前」，到关前手动挑战。"
 		} else if e.floor != 10007 {
 			a.Reason = "请先到第十站或" + dest
 		}
@@ -525,6 +530,9 @@ func (w *World) residentSOT(e *entity) (proto.AssistScript, float64) {
 	if b == 0 && next == 9 && w.sotCClinicAvailable(e) && !w.residentWorkBlocked(e, residentBid{Goal: "quest", Quest: sotCClinic}) {
 		return proto.AssistScript{ID: sotCClinic, Title: "萨岛环岛 · 柯尔克治疗及返回检查站"}, 5.5
 	}
+	if b == 1 && next == 11 && e.floor == 10007 && len(w.sotRejoinPath(e)) > 0 {
+		return proto.AssistScript{ID: sotRejoinQuest, Title: "萨岛环岛 · 步行回查罕关后集合点"}, 5.5
+	}
 	if b == 1 && e.floor == fishingElderHouse {
 		if _, ok := w.residentSOTHomeExit(e, next); ok && !w.residentWorkBlocked(e, residentBid{Goal: "quest", Quest: sotHomeExit}) {
 			return proto.AssistScript{ID: sotHomeExit, Title: "萨岛环岛 · 休整后出门续走"}, 5.5
@@ -730,4 +738,35 @@ func (w *World) sotFeather(e *entity, f sotFlight) int {
 		}
 	}
 	return -1
+}
+
+// After the approach releases field care, the guard still requires both
+// fighters at 90%. Spend medicine only if health alone blocks this leg.
+func (w *World) prepareSOTGuard(e *entity) bool {
+	atGuard := e.floor == 10007 && e.x == 29 && e.y == 40
+	// C requires the same readiness before it will even leave station five.
+	if !atGuard && !nearSOT(e, sotStops[0][5], 4) {
+		return false
+	}
+	if !w.residentIslandQuestAvailable(e) || e.party != nil || e.bus != nil || residentHasFreight(e) || e.aiActor.resident.defeats > 0 || !w.residentBattlePetAvailable(e, e.pets.Battle) || w.residentReadyForDangerRetry(e) {
+		return false
+	}
+	b, n := sotProgress(e)
+	if !(b == 0 && n == 6 || atGuard && b == 1 && n == 11) {
+		return false
+	}
+	probe, pets := *e, *e.pets
+	pet := *w.petAt(e, e.pets.Battle)
+	probe.pets = &pets
+	pets.Pets[pets.Battle] = &pet
+	probe.char.HP, _ = w.maxHPMP(e)
+	pet.HP = w.petMaxHP(&pet)
+	if atGuard && !w.sotChallengeReady(&probe) {
+		return false
+	}
+	a, v := w.residentSOT(&probe)
+	if v <= 0 || atGuard && a.ID != w.sotEntry(&probe).ID || !atGuard && a.ID != sotCWalkQuest(6) {
+		return false
+	}
+	return w.recoverWithAssist(e, fieldRecovery{healHP: 90, petHP: 90, separateRideHP: true, medicine: true})
 }

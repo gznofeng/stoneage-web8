@@ -174,6 +174,9 @@ func (w *World) residentScriptReadyWithSpace(e *entity, program *activities.Scri
 	if program.ID == mmKatanFromCamp && r.lastScript == mmKatanApproach && now.Before(r.followUpUntil) && e.floor == fishingOutskirts && residentPetTrailAnchor.reached(e.x, e.y) {
 		booked = true
 	}
+	if program.ID == airlineFishSam && w.katanConnectionReady(e) {
+		booked = true
+	}
 	if same || !booked && now.Before(r.nextScriptTrial) {
 		if !same {
 			if !w.freightFundedResume(e, program) && (!w.materialResume(e, program) || len(w.scriptShortfalls(e, program)) != 0) {
@@ -286,6 +289,9 @@ func (w *World) residentScriptOffer(e *entity, state residentDecisionState) (*ac
 			value = 4
 		case fish != nil:
 			value = 3.5
+			if receipt, valid := w.katanReceipt(e); valid && (receipt != nil || p.ID == airlineFishSam && w.katanConnectionReady(e)) {
+				value = katanSecondValue
+			}
 		case campScenery(p.ID):
 			value = 6
 		case sceneryLevel(p.ID) != 0:
@@ -376,9 +382,36 @@ func (w *World) residentScriptOffer(e *entity, state residentDecisionState) (*ac
 		}
 	}
 	if skipped != nil && (best == nil || skippedScore > score) {
-		w.noteResidentScriptSkip(e, skipped, skippedWhy)
+		if optionalTrainingDeparture(e.aiActor.resident, skipped, skippedWhy) {
+			// No trip has been selected. Leave the diagnostic, but don't
+			// evict actual work or put a newly acquired ticket on cooldown.
+			w.recordResidentScriptSkip(e, skipped, skippedWhy)
+		} else {
+			w.noteResidentScriptSkip(e, skipped, skippedWhy)
+		}
 	}
 	return best, score
+}
+
+// Only applies to an unselected training route with a named departure
+// item and no preparation option. ID-based gaps can fund a gathering trip.
+func optionalTrainingDeparture(r *aiResident, p *activities.Script, s *scriptShortfall) bool {
+	if p.Category != "练级" || p.StartItem == "" || s.Kind != shortfallItem || s.Item.ID != 0 || s.Item.Name != p.StartItem || residentSelectedBid(r.intent).Script == p.ID {
+		return false
+	}
+	l := r.workLedger
+	if l == nil {
+		return true
+	}
+	key := "script:" + p.ID
+	if l.Resume != nil && l.Resume.Key == key {
+		return false
+	}
+	if b := l.block(key); b != nil && (b.checkpoint != nil || b.Filler != nil) {
+		return false
+	}
+	x := l.find(residentTierShort, key)
+	return x == nil || residentWorkClosed(x.Status)
 }
 
 func (w *World) residentMarketValue(e *entity, state residentDecisionState) (float64, string) {
