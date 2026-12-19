@@ -184,6 +184,7 @@ func (s *MetaSim) NewBattle() *battle.Battle {
 	b.EndWithoutPlayers = true
 	b.ShareExp = s.w.Rules.ShareExp
 	b.GuardScale, b.NoEnemyGuard = s.w.Rules.EnemyGuardRate, s.w.Rules.EnemyGuardRate <= 0
+	b.BowDuckBonus = s.w.Rules.BowDuckBonus
 	b.AttMagics, b.Magics = s.w.game.Battle.AttMagics, s.w.game.Battle.Magics
 	return b
 }

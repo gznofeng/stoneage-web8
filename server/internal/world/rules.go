@@ -42,6 +42,9 @@ type Rules struct {
 	PetDeathLoss float64
 	// EnemyGuardRate 是敌人选"防御"的机会的倍率（额外新功能）：行动方针 gu 的权重乘上它，1 = 原版，0 = 敌人不防御；预设 0.5
 	EnemyGuardRate float64
+	// BowDuckBonus 是 config.yaml 的 rules.bowDuckBonus：攻方用弓（ItemBow）时守方闪避率的加成
+	// （BATTLE_DuckCheck 的 per += 20，原版 20，0 = 用弓不会更容易被闪开）
+	BowDuckBonus float64
 	// FreeRideColor 是额外新功能（config.yaml 的 rules.freeRideColor / GM 的 /freeride）：开着时四色老虎与雷龙不受人物发色
 	// （原形象）的配对限制；默认开启（新服默认人人可跨色骑老虎和雷龙）。证书骑宠与庄园骑宠不受影响。
 	FreeRideColor bool
@@ -60,7 +63,7 @@ func DefaultRules() Rules {
 	return Rules{ExpRate: 1, ShareExp: true, DropRate: 1, EncounterRate: 1, TurnTime: TurnTime, LevelUpPoints: LevelUpPoints,
 		GroundItem: itemDeleteTime, GroundPet: petDeleteTime, GroundGold: goldDeleteTime, FamilyFee: fmFee,
 		NoEscapeFloors: []int{12345, 142, 40001, 40002, 40003, 40004, 40005, 40006, 40007, 40008, 40009, 40010, 8252, 8253, 8254, 8256},
-		WorldTrans:     5, WorldLevel: MaxLevel, WorldFame: 1, AllServTrans: 5, AllServLevel: MaxLevel, AllServFame: 1, BusStep: busLoopTime, AirplaneStep: airplaneLoopTime, WalkSpeed: 1, BattleSpeed: 1, EnemyGuardRate: 0.5, FreeRideColor: true, AngelPlayerTime: 1, AngelPlayerMin: 2}
+		WorldTrans:     5, WorldLevel: MaxLevel, WorldFame: 1, AllServTrans: 5, AllServLevel: MaxLevel, AllServFame: 1, BusStep: busLoopTime, AirplaneStep: airplaneLoopTime, WalkSpeed: 1, BattleSpeed: 1, EnemyGuardRate: 0.5, BowDuckBonus: 20, FreeRideColor: true, AngelPlayerTime: 1, AngelPlayerMin: 2}
 }
 
 // Resident yield proofs are written in battle XP at expRate 1. Samples record

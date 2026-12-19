@@ -40,6 +40,7 @@ rules:
   airplaneStep: 100       # 加美航空行驶循环，毫秒
   battleSpeed: 5          # 战斗演出的速度倍数（0.25..16，1 是原版，默认 5）：走过去、走回来与攻击等动作动画一起加速
   enemyGuardRate: 0.5     # 敌人选防御的机会倍率（0..1；1 原版，0 敌人不防御）
+  bowDuckBonus: 0         # 攻方用弓时守方闪避率的加成（BATTLE_DuckCheck 的 per 加成；原版 20，0 = 用弓不会更容易被闪开）
   petDeathLoss: 0         # 宠物在对敌人的战斗里倒下时扣掉几级的成长（0..10；0 不扣，原版只扣忠诚度）
   petFusion: true         # 宠物融合（原版 _NPC_FUSION：融合 NPC、宠物蛋喂养与孵化，#584）；已开启
   residentPetFusion: false # AI 居民也走融合链路（#584）；预设关闭，要 petFusion 也开着才有作用

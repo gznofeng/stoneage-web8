@@ -72,6 +72,7 @@ type RulesConfig struct {
 	FreeRideColor    bool    `yaml:"freeRideColor"`  // 自由骑乘：四色老虎与雷龙不限人物发色（默认开；/freeride 可切换）
 	PetDeathLoss     float64 `yaml:"petDeathLoss"`   // 宠物倒下扣掉几级的成长（0..10；0 不扣，照原版）
 	EnemyGuard       float64 `yaml:"enemyGuardRate"` // 敌人选防御的机会倍率（0..1；1 原版，0 不防御）
+	BowDuckBonus     float64 `yaml:"bowDuckBonus"`   // 攻方用弓时守方闪避率的加成（原版 20；0 = 用弓不会更容易被闪开）
 	AngelPlayerTime  int     `yaml:"angelPlayerTime"`
 	AngelPlayerMin   int     `yaml:"angelPlayerMin"`
 	PetFusion        bool    `yaml:"petFusion"` // 开放宠物融合（融合 NPC、宠物蛋喂养与孵化）；预设关闭
@@ -87,7 +88,7 @@ func rulesConfig(r world.Rules) RulesConfig {
 	return RulesConfig{EquipmentExpRate: r.EquipmentExpRate, ExpRate: r.ExpRate, ShareExp: r.ShareExp, BattleGold: r.BattleGold, DropRate: r.DropRate, EncounterRate: r.EncounterRate,
 		TurnTime: int(r.TurnTime / time.Second), LevelUpPoints: r.LevelUpPoints, GroundItem: int(r.GroundItem / time.Second),
 		GroundPet: int(r.GroundPet / time.Second), SharedGroundPets: r.SharedGroundPets, GroundGold: int(r.GroundGold / time.Second), FamilyFee: r.FamilyFee,
-		WatchOnly: r.WatchOnly, WatchOnlyFloors: r.WatchOnlyFloors, NoHelpFloors: r.NoHelpFloors, NoEscape: r.NoEscapeFloors, WorldTrans: r.WorldTrans, WorldLevel: r.WorldLevel, WorldFame: r.WorldFame, AllServTrans: r.AllServTrans, AllServLevel: r.AllServLevel, AllServFame: r.AllServFame, BusStep: int(r.BusStep / time.Millisecond), AirplaneStep: int(r.AirplaneStep / time.Millisecond), VendorTax: r.VendorTax, WalkSpeed: r.WalkSpeed, BattleSpeed: r.BattleSpeed, FreeRideColor: r.FreeRideColor, PetDeathLoss: r.PetDeathLoss, EnemyGuard: r.EnemyGuardRate, AngelPlayerTime: r.AngelPlayerTime, AngelPlayerMin: r.AngelPlayerMin, PetFusion: r.PetFusion, ResidentPetFusion: r.ResidentPetFusion}
+		WatchOnly: r.WatchOnly, WatchOnlyFloors: r.WatchOnlyFloors, NoHelpFloors: r.NoHelpFloors, NoEscape: r.NoEscapeFloors, WorldTrans: r.WorldTrans, WorldLevel: r.WorldLevel, WorldFame: r.WorldFame, AllServTrans: r.AllServTrans, AllServLevel: r.AllServLevel, AllServFame: r.AllServFame, BusStep: int(r.BusStep / time.Millisecond), AirplaneStep: int(r.AirplaneStep / time.Millisecond), VendorTax: r.VendorTax, WalkSpeed: r.WalkSpeed, BattleSpeed: r.BattleSpeed, FreeRideColor: r.FreeRideColor, PetDeathLoss: r.PetDeathLoss, EnemyGuard: r.EnemyGuardRate, BowDuckBonus: r.BowDuckBonus, AngelPlayerTime: r.AngelPlayerTime, AngelPlayerMin: r.AngelPlayerMin, PetFusion: r.PetFusion, ResidentPetFusion: r.ResidentPetFusion}
 }
 
 // world 检查数值的范围，换成 world.Rules。
@@ -114,6 +115,8 @@ func (c RulesConfig) world() (world.Rules, error) {
 		return world.Rules{}, errors.New("rules.battleSpeed 要在 0.25..16")
 	case c.EnemyGuard < 0 || c.EnemyGuard > 1:
 		return world.Rules{}, errors.New("rules.enemyGuardRate 要在 0..1")
+	case c.BowDuckBonus < 0 || c.BowDuckBonus > 100:
+		return world.Rules{}, errors.New("rules.bowDuckBonus 要在 0..100")
 	case c.PetDeathLoss < 0 || c.PetDeathLoss > 10:
 		return world.Rules{}, errors.New("rules.petDeathLoss 要在 0..10")
 	case c.LevelUpPoints < 0 || c.FamilyFee < 0:
@@ -126,7 +129,7 @@ func (c RulesConfig) world() (world.Rules, error) {
 	return world.Rules{EquipmentExpRate: c.EquipmentExpRate, ExpRate: c.ExpRate, ShareExp: c.ShareExp, BattleGold: max(0, min(100, c.BattleGold)), DropRate: c.DropRate, EncounterRate: c.EncounterRate,
 		TurnTime: sec(c.TurnTime), LevelUpPoints: c.LevelUpPoints, GroundItem: sec(c.GroundItem), GroundPet: sec(c.GroundPet), SharedGroundPets: c.SharedGroundPets,
 		GroundGold: sec(c.GroundGold), FamilyFee: c.FamilyFee,
-		WatchOnly: c.WatchOnly, WatchOnlyFloors: c.WatchOnlyFloors, NoHelpFloors: c.NoHelpFloors, NoEscapeFloors: c.NoEscape, WorldTrans: c.WorldTrans, WorldLevel: c.WorldLevel, WorldFame: c.WorldFame, AllServTrans: c.AllServTrans, AllServLevel: c.AllServLevel, AllServFame: c.AllServFame, BusStep: time.Duration(c.BusStep) * time.Millisecond, AirplaneStep: time.Duration(c.AirplaneStep) * time.Millisecond, VendorTax: c.VendorTax, WalkSpeed: c.WalkSpeed, BattleSpeed: c.BattleSpeed, FreeRideColor: c.FreeRideColor, PetDeathLoss: c.PetDeathLoss, EnemyGuardRate: c.EnemyGuard, AngelPlayerTime: c.AngelPlayerTime, AngelPlayerMin: c.AngelPlayerMin, PetFusion: c.PetFusion, ResidentPetFusion: c.ResidentPetFusion}, nil
+		WatchOnly: c.WatchOnly, WatchOnlyFloors: c.WatchOnlyFloors, NoHelpFloors: c.NoHelpFloors, NoEscapeFloors: c.NoEscape, WorldTrans: c.WorldTrans, WorldLevel: c.WorldLevel, WorldFame: c.WorldFame, AllServTrans: c.AllServTrans, AllServLevel: c.AllServLevel, AllServFame: c.AllServFame, BusStep: time.Duration(c.BusStep) * time.Millisecond, AirplaneStep: time.Duration(c.AirplaneStep) * time.Millisecond, VendorTax: c.VendorTax, WalkSpeed: c.WalkSpeed, BattleSpeed: c.BattleSpeed, FreeRideColor: c.FreeRideColor, PetDeathLoss: c.PetDeathLoss, EnemyGuardRate: c.EnemyGuard, BowDuckBonus: c.BowDuckBonus, AngelPlayerTime: c.AngelPlayerTime, AngelPlayerMin: c.AngelPlayerMin, PetFusion: c.PetFusion, ResidentPetFusion: c.ResidentPetFusion}, nil
 
 }
 

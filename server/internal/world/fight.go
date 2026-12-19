@@ -225,6 +225,7 @@ func (w *World) startBattleEncounter(e *entity, enemies []*battle.Fighter, npc *
 	b.ShareExp = w.Rules.ShareExp
 	b.NoRisk = npc != nil && npc.npc != nil && npc.npc.Function == "NPCEnemy" && npcArgNum(npc.npc.Arg, "gym") > 0
 	b.GuardScale, b.NoEnemyGuard = w.Rules.EnemyGuardRate, w.Rules.EnemyGuardRate <= 0
+	b.BowDuckBonus = w.Rules.BowDuckBonus
 	w.battleSeq++
 	room := &battleRoom{b: b, started: w.now(), npc: npc, onEnd: onEnd, no: w.battleSeq, practiceArea: area}
 	departing := w.soloGoldHunt(e, room) && !w.goldHuntTargetPresent(e, enemies)
