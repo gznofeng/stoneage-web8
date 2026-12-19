@@ -312,6 +312,14 @@ func (w *World) transmigrate(p *entity, arg string, village int) (completed bool
 		present = data.Atoi(list[next-1])
 	}
 	if !w.transDelPets(p, c.Trans) {
+		switch {
+		case c.Trans < 4:
+			w.sysMsg(p, "转生所需的守护兽没有带在身上。", colorYellow)
+		case c.Trans == 4:
+			w.sysMsg(p, "5转需要同时带上地、水、火、风四只守护兽。", colorYellow)
+		default:
+			w.sysMsg(p, "转生所需的宠物没有带齐。", colorYellow)
+		}
 		return false
 	}
 	// takeItems 扣碎片、transFlags 加声望都会排存档，此时等级、宠物和任务还没同步。
