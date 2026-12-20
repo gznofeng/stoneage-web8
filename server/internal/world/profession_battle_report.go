@@ -67,7 +67,7 @@ func (w *World) reportProfessionBattle(e *entity) {
 	rows := 0
 	for _, s := range learned {
 		st := stats[s.ID]
-		if st == nil || st.Uses == 0 {
+		if st == nil || (st.Uses == 0 && st.Gain == 0) {
 			continue
 		}
 		skill, ok := w.game.ProfessionSkills[s.ID]
