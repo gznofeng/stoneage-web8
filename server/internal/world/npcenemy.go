@@ -531,6 +531,9 @@ func (w *World) npcEnemyDying(p, n *entity, members []*entity) {
 		w.npcEnemyHide(n)
 		return
 	}
+	if npcArgNum(arg, "towerclear") == 1 {
+		w.towerClear(p, members)
+	}
 	if !newType {
 		fl, _ := data.ArgField(arg, "warpfl")
 		x, _ := data.ArgField(arg, "warpx")

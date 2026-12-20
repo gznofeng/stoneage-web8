@@ -63,7 +63,7 @@ var npcFunctions = map[string]string{"npcgen_man": "TownPeople", "npcgen_signboa
 	"windowman": "Windowman", "npcgen_savepoint": "SavePoint", "npcgen_timeman": "TimeMan",
 	"npcgen_shop": "ItemShop", "npcgen_limitshop": "ItemShop", "npcgen_poolitemshop": "PoolItemShop",
 	"npcgen_dengon": "Dengon", "bankman": "Bankman", "npcgen_charm": "Charm", "luckyman": "LuckyMan", "npcgen_janken": "Janken",
-	"bus": "Bus", "airplane": "Airplane", "npc_transmigration": "Transmigration", "npcgen_pointex": "PointEx"}
+	"bus": "Bus", "airplane": "Airplane", "npc_transmigration": "Transmigration", "npcgen_pointex": "PointEx", "npcgen_tower": "TowerEntry", "npcgen_towerreward": "TowerReward", "npcgen_upgrade": "UpgradeMan", "npcgen_helmex": "HelmEx", "npcgen_suitex": "SuitEx"}
 
 // These placements and arguments ship with the add80 data, but their
 // NPCEnemy templates were omitted. The original pack declares each of them.
@@ -81,7 +81,7 @@ var Implemented = map[string]bool{"Alldoman": true, "TownPeople": true, "SignBoa
 	"ItemchangeMan": true, "Mic": true, "Action": true, "PetShop": true, "PetSkillShop": true, "NPC_FreePetSkill": true, "Riderman": true, "Duelranking": true,
 	"Familyman": true, "FmDengon": true, "FmLetter": true, "FmHealer": true,
 	"Bus": true, "Airplane": true, "ManorSman": true, "Scheduleman": true, "FMWarpMan": true, "FMPKMan": true, "FMPKCallMan": true,
-	"Transmigration": true, "welfare": true, "TrainingTransport": true, "PetFusion": true}
+	"Transmigration": true, "welfare": true, "TowerEntry": true, "TowerReward": true, "UpgradeMan": true, "HelmEx": true, "SuitEx": true, "TrainingTransport": true, "PetFusion": true}
 
 // LoadNPCTemplates 读 npc 目录下所有 .template（npctemplate.c）：模板名 → functionset。
 func LoadNPCTemplates(dir string) map[string]string {

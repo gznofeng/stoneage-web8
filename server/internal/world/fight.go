@@ -1534,7 +1534,18 @@ func (w *World) giveDrops(e *entity, got []int, area *data.EncountArea) []string
 			w.itemMsg(e, fmt.Sprintf("掉落的%s品质太差，被你丢掉了。", def.Name))
 			continue
 		}
-		if w.freeBagSlots(e) == 0 || w.addItem(e.inv, w.newItem(def)) < 0 {
+		// 可堆叠的道具先叠进已有的同类堆（如极品灵项链、铜矿），叠不下或没有同类才占新格。
+		piled := false
+		if def.CanPile {
+			limit := w.inventoryPileLimit(e)
+			for i := data.EquipSlots; i < data.ItemSlots && !piled; i++ {
+				if other := e.inv[i]; other != nil && other.ID == id && other.count() < limit {
+					other.Pile = other.count() + 1
+					piled = true
+				}
+			}
+		}
+		if !piled && (w.freeBagSlots(e) == 0 || w.addItem(e.inv, w.newItem(def)) < 0) {
 			w.itemMsg(e, "道具栏已满，"+def.Name+"没能拿到。")
 			continue
 		}

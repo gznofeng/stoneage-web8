@@ -114,3 +114,42 @@ graphicname=16339
 name=退职办理员
 enemy=changeevent|file:add80/custom/job_leave
 }
+
+# 从旧服同步的兑换 NPC
+{
+floorid=2000
+borncorner=70,71,70,71
+time=0
+createnum=1
+dir=4
+ignoreinvincible=1
+graphicname=16018
+name=换礼商
+enemy=npcgen_upgrade|
+}
+
+# 从旧服同步的兑换 NPC
+{
+floorid=2000
+borncorner=61,69,61,69
+time=0
+createnum=1
+dir=4
+ignoreinvincible=1
+graphicname=16018
+name=兜恺兑换
+enemy=npcgen_helmex|
+}
+
+# 从旧服同步的兑换 NPC
+{
+floorid=2000
+borncorner=58,69,58,69
+time=0
+createnum=1
+dir=4
+ignoreinvincible=1
+graphicname=16018
+name=套装兑换
+enemy=npcgen_suitex|
+}

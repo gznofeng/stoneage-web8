@@ -234,6 +234,7 @@ export interface BattleHost {
   place(): [number, number, number]; // 楼层、x、y（自动抓宠在楼层 500 的部分区域不动作）
   finish(end: S2CBattleEnd | null): void; // 战斗画面结束，回到地图（结果窗口画在地图上）
   quick(): boolean;         // 快速战斗：不画战斗画面（quickFrame），开战时决定
+  towerFloor?(): boolean;   // 在刷楼（楼层挑战）里：开场画"刷楼不允许快速战斗"横幅
   names(): boolean;         // F11：头顶名字（BattleNameDisp）
 }
 
@@ -246,6 +247,7 @@ export class BattleScreen {
   private surprise: number;
   private tiles: Uint16Array | null = null;
   private startAt = performance.now();
+  private towerFloor = false; // 刷楼（楼层挑战 40001..40010）：开场画"刷楼不允许快速战斗"横幅（main.ts 传进来）
   private queue: Step[] = [];
   private fx: Fx[] = [];
   private banner = { text: "", until: 0 }; // 技能名（原版 p_kanji 在画面上方显示技能名）
@@ -333,6 +335,7 @@ export class BattleScreen {
     this.turnMs = m.turnTime;
     speedMul = m.speed > 0 ? Math.max(0.25, Math.min(16, m.speed / 100)) : 1;
     this.surprise = m.surprise;
+    this.towerFloor = host.towerFloor?.() ?? false;
     for (const f of m.fighters) {
       album.seen(f.sprite); // CheckBattleNewPet
       const a = new Fighter(f);
@@ -1333,6 +1336,11 @@ export class BattleScreen {
     if (this.surprise && this.turns === 0) {
       ui.window(304, 252, 3, 2);
       ui.text(304 + 38, 252 + 40, this.surprise === 2 ? " 遭敌偷袭 " : "出其不意的攻击", FONT.WHITE);
+    }
+    // 刷楼（楼层挑战）不允许快速战斗：进战斗画面开头几秒在上方挂一条横幅（聊天栏提示会被战斗画面盖住）
+    if (this.towerFloor && performance.now() - this.startAt < 4000) {
+      ui.box(400 - 140, 34, 400 + 140, 58, "rgba(0,0,0,0.7)", true);
+      ui.texts.push({ x: 400, y: 40, text: "刷楼不允许快速战斗", color: FONT.RED, align: "center" });
     }
     if (this.menuAt > 0 && !this.end) this.menu(now);
     if (this.petMenuAt > 0 && !this.petSent && !this.end) this.petMenu(now);

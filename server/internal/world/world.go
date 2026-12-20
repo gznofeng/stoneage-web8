@@ -148,6 +148,7 @@ type entity struct {
 	level                                        int          // 地上的宠物的等级（滑鼠停着时显示）
 
 	equipmentSuit   equipmentSuit // suit work values are refreshed by equipment callbacks
+	towerWon        bool          // 楼层挑战打赢了 5F 最终守卫（tower.go）：领奖资格，领完或下线消失（不存档）
 	toxicated       bool          // GMSV connection state, cleared on relogin
 	toxicationTicks int
 }
@@ -1080,6 +1081,14 @@ func (w *World) talkNPC(p, n *entity) {
 		}
 		w.face(p, n)
 		w.pointExTalk(p, n)
+	case "TowerEntry", "TowerReward":
+		w.towerTalk(p, n, n.npc.Function)
+	case "UpgradeMan":
+		w.upgradeTalk(p, n)
+	case "HelmEx":
+		w.helmExTalk(p, n)
+	case "SuitEx":
+		w.suitExTalk(p, n)
 	case "Scheduleman":
 		w.schedulemanTalk(p, n)
 	case "FMWarpMan":
