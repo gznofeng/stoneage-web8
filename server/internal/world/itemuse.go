@@ -985,14 +985,39 @@ func necklaceMods(it *Item) [4]int {
 	return [4]int{it.Mods[data.ModHP], it.Mods[data.ModAtk], it.Mods[data.ModDef], it.Mods[data.ModQuick]}
 }
 
+// necklaceElement 返回灵项链对应的颜色序号（地 0、水 1、火 2、风 3；极品 19629..19632 与变异 19672..19687 都算），不是灵项链时 -1。
+func necklaceElement(id int) int {
+	switch {
+	case id == 19629 || id >= 19672 && id <= 19675:
+		return 0
+	case id == 19630 || id >= 19676 && id <= 19679:
+		return 1
+	case id == 19631 || id >= 19680 && id <= 19683:
+		return 2
+	case id == 19632 || id >= 19684 && id <= 19687:
+		return 3
+	}
+	return -1
+}
+
+// necklaceFeeds 是这只宠物地水火风四种灵项链各喂了几条（旧存档没统计过就全是 0）。
+func (p *Pet) necklaceFeeds() [4]int {
+	if p.NecklaceFeeds == nil {
+		return [4]int{}
+	}
+	return *p.NecklaceFeeds
+}
+
 // ITEM_useOtherEditBase (item_event.c). The original consumes the necklace
 // even if the selected character is ineligible or the growth is capped.
+// 喂完会提示目前地水火风四种灵项链各喂了几条（NecklaceFeeds 记在宠物身上，跟着存档走）。
 func (w *World) useMarefiaNecklace(e *entity, slot int, pet *Pet) {
 	if !petIsMarefia(pet) || pet.Level >= 74 {
 		w.useUp(e, slot)
 		w.itemsChanged(e)
 		return
 	}
+	itemID := e.inv[slot].ID
 	mods := e.inv[slot].Mods
 	w.sysMsg(e, "给我的吗？好美丽的项链喔！〈能力起了变化〉", colorWhite)
 	for _, stat := range []struct {
@@ -1025,6 +1050,13 @@ func (w *World) useMarefiaNecklace(e *entity, slot int, pet *Pet) {
 		w.sysMsg(e, stat.name+" "+message, colorWhite)
 	}
 	w.useUp(e, slot)
+	if color := necklaceElement(itemID); color >= 0 {
+		feeds := pet.necklaceFeeds()
+		feeds[color]++
+		pet.NecklaceFeeds = &feeds
+		w.sysMsg(e, fmt.Sprintf("当前已喂灵项链：地 %d、水 %d、火 %d、风 %d；成长 体%d 攻%d 防%d 敏%d。",
+			feeds[0], feeds[1], feeds[2], feeds[3], pet.Alloc[0], pet.Alloc[1], pet.Alloc[2], pet.Alloc[3]), colorWhite)
+	}
 	w.feedChanged(e)
 }
 

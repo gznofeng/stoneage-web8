@@ -50,20 +50,22 @@ type Pet struct {
 	Tgh          int    `json:"tgh"`
 	Dex          int    `json:"dex"`
 	Alloc        [4]int `json:"alloc"` // CHAR_ALLOCPOINT
-	Rank         int    `json:"rank"`  // CHAR_PETRANK
-	Attr         [4]int `json:"attr"`  // 地水火风 0..100
-	Resist       [6]int `json:"resist"`
-	Skills       [7]int `json:"skills"` // 技能编号，-1 为空
-	Slot         int    `json:"slot"`   // CHAR_SLOT：可用的技能栏数
-	ModAI        int    `json:"modai"`
-	VariableAI   int    `json:"vai"` // CHAR_VARIABLEAI（100 为 1 点忠诚度）
-	Rare         int    `json:"rare"`
-	Critical     int    `json:"cri"`
-	Counter      int    `json:"ctr"`
-	GetLevel     int    `json:"getlv"` // CHAR_PETGETLV：捕获时的等级
-	LimitLevel   int    `json:"limit,omitempty"`
-	Trans        int    `json:"trans,omitempty"`
-	EventPet     bool   `json:"ev,omitempty"` // CHAR_ENDEVENT：任务给的宠物（任务条件里写了 EV 的才认它）
+	// NecklaceFeeds 是这只玛蕾菲雅喂过的灵项链条数，按 地、水、火、风 顺序（地=防御、水=体力、火=攻击、风=敏捷）；nil = 旧存档没统计过，按 0 算
+	NecklaceFeeds *[4]int `json:"necklaceFeeds,omitempty"`
+	Rank          int     `json:"rank"` // CHAR_PETRANK
+	Attr          [4]int  `json:"attr"` // 地水火风 0..100
+	Resist        [6]int  `json:"resist"`
+	Skills        [7]int  `json:"skills"` // 技能编号，-1 为空
+	Slot          int     `json:"slot"`   // CHAR_SLOT：可用的技能栏数
+	ModAI         int     `json:"modai"`
+	VariableAI    int     `json:"vai"` // CHAR_VARIABLEAI（100 为 1 点忠诚度）
+	Rare          int     `json:"rare"`
+	Critical      int     `json:"cri"`
+	Counter       int     `json:"ctr"`
+	GetLevel      int     `json:"getlv"` // CHAR_PETGETLV：捕获时的等级
+	LimitLevel    int     `json:"limit,omitempty"`
+	Trans         int     `json:"trans,omitempty"`
+	EventPet      bool    `json:"ev,omitempty"` // CHAR_ENDEVENT：任务给的宠物（任务条件里写了 EV 的才认它）
 	// Mag 是魔法熟练度与抗魔（CHAR_EARTH_EXP.. 等），没打过魔法的宠物为 nil
 	Mag *battle.MagicSkill `json:"mag,omitempty"`
 	// Items 是身上的道具（_PET_ITEM，7 格，petitem.go），都没有时为 nil

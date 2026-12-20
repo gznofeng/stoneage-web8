@@ -231,3 +231,47 @@ func TestResidentMarefiaCollectsUsefulNecklace(t *testing.T) {
 		}
 	})
 }
+
+// 喂完灵项链：提示目前地水火风各喂了几条（变异灵项链按颜色也算），计数跟着宠物存档走。
+func TestMarefiaNecklaceFeedCounts(t *testing.T) {
+	w, db, g := setup(t)
+	c, cl := besideNPC(t, w, db, "feedcount", transNPC(t, w))
+	id := int(c.ID)
+	m := enemyPet(t, w, 1479, 73, c.ID)
+	m.Alloc = [4]int{40, 40, 40, 40}
+	w.Do(func() {
+		p := w.players[id]
+		p.pets.Pets[0] = m
+		p.char.Pets = p.pets.String()
+	})
+	feed := func(item int) string {
+		cl.take()
+		exChar(w, id, func(p *entity) {
+			p.inv[data.EquipSlots] = w.newItem(g.Items[item])
+			w.sendInventory(p)
+		})
+		cl.take()
+		w.ItemUse(id, data.EquipSlots, 1)
+		return fmtMsgs(cl.take())
+	}
+	for _, tc := range []struct {
+		item int
+		want string
+	}{
+		{19629, "当前已喂灵项链：地 1、水 0、火 0、风 0；成长 体40 攻40 防42 敏40。"},
+		{19630, "当前已喂灵项链：地 1、水 1、火 0、风 0；成长 体42 攻40 防42 敏40。"},
+		{19631, "当前已喂灵项链：地 1、水 1、火 1、风 0；成长 体42 攻42 防42 敏40。"},
+		{19632, "当前已喂灵项链：地 1、水 1、火 1、风 1；成长 体42 攻42 防42 敏42。"},
+		{19672, "当前已喂灵项链：地 2、水 1、火 1、风 1；成长 体42 攻41 防44 敏42。"}, // 变异地灵项链（+2 防 -1 攻）也按地计数
+	} {
+		if got := feed(tc.item); !strings.Contains(got, tc.want) {
+			t.Errorf("feed %d: got %s, want %q", tc.item, got, tc.want)
+		}
+	}
+	w.Do(func() {
+		saved := parsePets(w.players[id].char.Pets).Pets[0]
+		if saved.NecklaceFeeds == nil || *saved.NecklaceFeeds != [4]int{2, 1, 1, 1} {
+			t.Errorf("necklace feeds not saved with the pet: %+v", saved.NecklaceFeeds)
+		}
+	})
+}
