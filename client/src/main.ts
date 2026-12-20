@@ -350,6 +350,8 @@ const app: App = {
       field.target = null;
       // 快速战斗：留在地图画面、音乐不换，BattleScreen 只在背后跑（quickFrame）
       const quick = settings.quickBattle && !m.watch && !m.pvp; // 观战一定看画面；玩家决斗（PK）也一定看画面，不走快速战斗
+      // 战斗结束时是否按自动战斗处理（自动丢肉、自动丢材料）：自动战斗或快速战斗
+      const autoEnds = settings.autoBattle || quick;
       // 遇敌：SE 215，地图音乐马上停（不淡出），记下来打完再从头播；环境音停掉
       const fieldBgm = audio.currentBgm, bgm = battleBgm(m.pvp || m.event, field.floor, fieldBgm);
       if (!quick) {
@@ -385,11 +387,11 @@ const app: App = {
           if (!quick) audio.fadeOutBgm(() => audio.playBgm(fieldBgm));
           if (end && (end.levelUp > 0 || end.pets?.some((p) => p.levelUp > 0))) audio.se(211); // 升级（结果窗口）
           // 自动丢肉（AI_OtherSetting[0]）：战斗结束时把道具栏里的肉（图 24000..24044）都丢掉
-          if ((settings.autoBattle || quick) && loadAi(selfStatus?.name ?? "").meat) {
+          if (autoEnds && loadAi(selfStatus?.name ?? "").meat) {
             for (const it of inventory.items) if (it.slot >= 9 && it.image >= 24000 && it.image <= 24044) app.net?.send({ t: "ItemDrop", slot: it.slot });
           }
           // 自动丢材料（额外新功能）：战斗结束时把装备、骑宠证书、能双击使用的道具以外的道具栏物品全丢掉
-          if ((settings.autoBattle || quick) && loadAi(selfStatus?.name ?? "").dropJunk) {
+          if (autoEnds && loadAi(selfStatus?.name ?? "").dropJunk) {
             for (const it of inventory.items) {
               if (it.slot < 9 || it.equip >= 0 || it.usable || it.image >= 25150 && it.image <= 25240 || RIDE_CERT.test(it.name)) continue;
               app.net?.send({ t: "ItemDrop", slot: it.slot });

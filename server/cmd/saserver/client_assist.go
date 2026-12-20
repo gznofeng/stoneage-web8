@@ -98,6 +98,10 @@ let screen         = { frame() {} };`,
     if (!field) assist.character("");`,
 		`      const quick = settings.quickBattle && !m.watch && !m.pvp;`, `      const quick = settings.quickBattle && !m.watch && !m.pvp;
       assist.battleStarted(m, quick);`,
+		`      const autoEnds = settings.autoBattle || quick;`, `      const autoEnds = settings.autoBattle || quick ||
+        (getBattleMode() === "quick" && !m.watch && !m.pvp) ||
+        (!!assist.run && !assist.run.paused && !m.watch && !m.pvp && !m.event) ||
+        assist.battleOptions(m).flee || assist.battleOptions(m).train || !!assist.battleOptions(m).capture;`,
 		`        auto: () => settings.autoBattle || quick,`, `        auto: () => settings.autoBattle || quick ||
           (getBattleMode() === "quick" && !m.watch && !m.pvp) ||
           (!!assist.run && !assist.run.paused && !m.watch && !m.pvp && !m.event) ||
@@ -300,7 +304,7 @@ let screen         = { frame() {} };`,
 func patchMeatDrop(main []byte) []byte {
 	patched := replaceClientScript(main,
 		`for (const it of inventory.items) if (it.slot >= 9 && it.image >= 24000 && it.image <= 24044) app.net?.send({ t: "ItemDrop", slot: it.slot });`,
-		`assist.dropItems(inventory.items.filter((it) => it.slot >= 9 && it.image >= 24000 && it.image <= 24044).map((it) => it.slot), { confirm: false });`)
+		`assist.dropItems(inventory.items.filter((it) => it.slot >= 9 && it.image >= 24000 && it.image <= 24044).map((it) => it.slot), { confirm: false, grow: true });`)
 	if patched == nil {
 		return main
 	}

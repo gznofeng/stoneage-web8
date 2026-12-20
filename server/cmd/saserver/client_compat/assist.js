@@ -3053,7 +3053,7 @@ export class FieldAssist {
   // piece on a free tile around the character, so the queue sends at most
   // as many requests as there are free tiles, then waits for the ground or
   // the character's position to change and continues until done.
-  dropItems(slots, { confirm: ask = true, now = performance.now() } = {}) {
+  dropItems(slots, { confirm: ask = true, now = performance.now(), grow = false } = {}) {
     if (this.drops && this.run?.dropQueue === this.drops) return false;
     const bag = this.host.details?.().inventory;
     const inventory = bag?.items ?? [];
@@ -3072,9 +3072,9 @@ export class FieldAssist {
       // authorize an intervening shrink or reset the observed count.
       for (const item of picked) {
         const entry = this.drops.entries.find(it => it.slot === item.slot);
-        if (entry?.left) continue;
+        if (entry?.left) { if (grow) entry.grow = true; continue; }
         const fresh = { slot: item.slot, id: item.id, name: item.name, snapshot: dropIdentity(item),
-          guard: item.guard, accepted: receipt(item.slot), left: item.pile || 1 };
+          guard: item.guard, accepted: receipt(item.slot), left: item.pile || 1, grow: !!grow };
         if (entry) Object.assign(entry, fresh, { minimum: fresh.left });
         else this.drops.entries.push(fresh);
         this.drops.total += fresh.left;
@@ -3082,7 +3082,7 @@ export class FieldAssist {
       this.tickDrops(now);
       return true;
     }
-    this.drops = { entries: picked.map((item) => ({ slot: item.slot, id: item.id, name: item.name, snapshot: dropIdentity(item), guard: item.guard, accepted: receipt(item.slot), left: item.pile || 1 })),
+    this.drops = { entries: picked.map((item) => ({ slot: item.slot, id: item.id, name: item.name, snapshot: dropIdentity(item), guard: item.guard, accepted: receipt(item.slot), left: item.pile || 1, grow: !!grow })),
       total, done: 0, waitUntil: -Infinity, sent: 0, stalls: 0, note: "" };
     this.tickDrops(now);
     return true;
@@ -3120,14 +3120,25 @@ export class FieldAssist {
       const item = inventory.find((it) => it.slot === entry.slot && it.id === entry.id);
       // A larger stack was never confirmed. Stop even if its item type
       // is unchanged. A fresh selection can authorize the new stack.
-      if (item && (dropIdentity(item) !== entry.snapshot || (item.pile || 1) > entry.left)) {
+      if (item && dropIdentity(item) !== entry.snapshot) {
         return this.stopDrops("道具已变化，已停止丢弃");
       }
       const remaining = item ? item.pile || 1 : 0;
       const accepted = bag?.dropCounts?.[entry.slot] ?? 0;
+      const confirmed = accepted - entry.accepted; // 上一拍以后服务端确认丢掉的个数
+      // 自动丢肉（grow）授权的是「这一格的肉都丢掉」：战斗又掉进同一格的肉
+      // 跟着原来的配额一起算，不必等上一批丢完。其它队列（手动/脚本）
+      // 多出来的那一叠没有确认过，仍然停下。
+      if (item && remaining > entry.left) {
+        if (!entry.grow) return this.stopDrops("道具已变化，已停止丢弃");
+        const grew = remaining - (entry.left - confirmed);
+        if (grew <= 0) return this.stopDrops("道具数量已变化，已停止丢弃");
+        queue.total += grew;
+        entry.left += grew;
+      }
       // Only the world loop can confirm a drop. Moving, equipping or using
       // the item changes the pile without incrementing this slot's counter.
-      if (entry.left - remaining !== accepted - entry.accepted || remaining < (entry.minimum ?? entry.left)) return this.stopDrops("道具数量已变化，已停止丢弃");
+      if (entry.left - remaining !== confirmed || remaining < (entry.minimum ?? entry.left)) return this.stopDrops("道具数量已变化，已停止丢弃");
       entry.accepted = accepted;
       entry.left = remaining;
       left += entry.left;

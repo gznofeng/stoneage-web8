@@ -5182,3 +5182,24 @@ test("顽皮公主按进度分段，保留原有带路，交付由玩家确认",
   assert.match(group.hint, /所有符合条件/);
   assert.match(group.hint, /自行确认/);
 });
+
+test("auto meat drop keeps growing with meat that lands in a pending slot", (t) => {
+  const meat = { slot: 10, id: 1, name: "肉", pile: 9 };
+  const h = dropHarness([meat], t);
+  h.assist.dropItems([10], { confirm: false, grow: true, now: 0 });
+  h.serve();
+  h.assist.tickDrops(1300); // 8 件已丢，剩 1 件；周围 8 格被占满
+  assert.equal(h.assist.drops.total, 9);
+  assert.equal(meat.pile, 1);
+  // 下一场又掉了 2 块同种肉，叠进还没丢完的那一格
+  meat.pile = 3;
+  h.state.field.actors.clear();
+  h.assist.dropItems([10], { confirm: false, grow: true, now: 1400 });
+  h.assist.tickDrops(2400);
+  assert.equal(h.assist.drops.total, 11, "new meat in the pending slot joins the quota");
+  assert.deepEqual(h.sent, [10, 10, 10]);
+  h.serve();
+  h.assist.tickDrops(3700);
+  assert.equal(h.assist.drops, null);
+  assert.equal(h.assist.dropStatus, "已丢 11/11");
+});
