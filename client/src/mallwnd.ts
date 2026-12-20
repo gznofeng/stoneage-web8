@@ -73,6 +73,8 @@ export class MallWindow {
   constructor(host: MallHost) { this.host = host; }
 
   toggle() { this.open = !this.open; if (this.open) { this.tab = COIN_TAB; this.page = 0; } }
+  /** 打开商城并直接显示「积分商城」页（右上角积分商城按钮使用）。 */
+  openPoints() { this.open = true; this.tab = POINT_TAB; this.page = 0; }
 
   close() { this.open = false; }
 

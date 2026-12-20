@@ -1025,6 +1025,45 @@ const professionTree = new ProfessionTree({
   send: (m) => app.net?.send(m as any),
   visible: () => !!field?.self && !!selfStatus && screen instanceof FieldScreen && !battle,
 });
+// 右上角按钮栏：辅助 / 积分商城 / 仓库 / 职业技能树。积分商城弹现有商城对话框并显示积分页，仓库发 OpenDepot。
+let topMallBtn: HTMLButtonElement | null = null;
+let topDepotBtn: HTMLButtonElement | null = null;
+let topButtonsShown: boolean | null = null;
+function topButtonsVisible(): boolean {
+  return !!field?.self && !!selfStatus && screen instanceof FieldScreen && !battle;
+}
+function syncTopButtons() {
+  const show = topButtonsVisible();
+  if (show === topButtonsShown) return;
+  topButtonsShown = show;
+  if (topMallBtn) topMallBtn.hidden = !show;
+  if (topDepotBtn) topDepotBtn.hidden = !show;
+}
+function mountTopButtons() {
+  const bar = (canvas.parentElement as HTMLElement).querySelector(".sa-assist-bar");
+  if (!bar || topMallBtn) return;
+  const first = bar.querySelector("button.sa-assist-launch");
+  if (!first) return;
+  const make = (label: string, title: string, action: () => void) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "sa-assist-launch sa-prof-btn";
+    btn.textContent = label;
+    btn.title = title;
+    btn.hidden = true;
+    btn.addEventListener("click", () => { if (topButtonsVisible()) action(); });
+    return btn;
+  };
+  const mall = make("积分商城", "积分商城：打开积分商城对话框", () => {
+    if (screen instanceof FieldScreen) screen.menus.mall.openPoints();
+  });
+  const depot = make("仓库", "仓库：打开远程道具仓库 / 宠物仓库（存取不收费）", () => {
+    app.net?.send({ t: "OpenDepot" });
+  });
+  first.insertAdjacentElement("afterend", mall);
+  mall.insertAdjacentElement("afterend", depot);
+  topMallBtn = mall; topDepotBtn = depot;
+}
 let frames = 0, fps = 0, fpsAt = performance.now(), workMs = 0;
 let closePendingAt = 0;       // 窗口数减少的时刻（关窗口的声音等 CLOSE_SE_DELAY 再放）
 const CLOSE_SE_DELAY = 250;
@@ -1068,6 +1107,7 @@ function frame(now: number) {
   keyPressed.clear();
   assets.tick();
   professionTree.frame();
+  syncTopButtons();
   frames++;
   workMs = workMs * 0.95 + (performance.now() - workAt) * 0.05; // 每帧 JS 的耗时（平滑）：显示器或浏览器限了帧率时，看它才知道还有多少余裕
   if (now - fpsAt >= 1000) { fps = frames; frames = 0; fpsAt = now; }
@@ -1120,6 +1160,7 @@ function drawLoading(text: string, p: number) {
   requestAnimationFrame(frame);
   gem.init(assets); // 右下角的自动遇敌 / 自动战斗 / 聊天记录 / 羽毛传送 / 商城图标
   professionTree.mount(canvas.parentElement as HTMLElement); // 右上角职业技能树按钮（放在辅助按钮栏里）
+  mountTopButtons(); // 右上角积分商城 / 仓库按钮（插在辅助和职业技能树之间）
   // 原版鼠标光标（CG_MOUSE_CURSOR，原版画在鼠标点 +16,+16 处）。做成 CSS 光标由系统绘制，不随帧率卡顿
   const cur = await assets.imageCanvas(CG.MOUSE_CURSOR);
   if (cur) {
