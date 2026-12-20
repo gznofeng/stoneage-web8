@@ -348,8 +348,11 @@ const app: App = {
       if (!(screen instanceof FieldScreen) || !field) return;
       const back = screen;
       field.target = null;
+      // 刷楼（楼层挑战 40001..40010）不允许快速战斗：一定看画面（H5 改，防止刷楼无脑秒通）
+      const towerFloor = field.floor >= 40001 && field.floor <= 40010;
+      if (towerFloor && settings.quickBattle && !m.watch && !m.pvp) chat("刷楼不允许快速战斗。", FONT.RED);
       // 快速战斗：留在地图画面、音乐不换，BattleScreen 只在背后跑（quickFrame）
-      const quick = settings.quickBattle && !m.watch && !m.pvp; // 观战一定看画面；玩家决斗（PK）也一定看画面，不走快速战斗
+      const quick = settings.quickBattle && !m.watch && !m.pvp && !towerFloor; // 观战一定看画面；玩家决斗（PK）也一定看画面，不走快速战斗
       // 战斗结束时是否按自动战斗处理（自动丢肉、自动丢材料）：自动战斗或快速战斗
       const autoEnds = settings.autoBattle || quick;
       // 遇敌：SE 215，地图音乐马上停（不淡出），记下来打完再从头播；环境音停掉
@@ -375,6 +378,7 @@ const app: App = {
         autoEncount: () => back.autoEncount(),
         setAutoEncount: (on) => { if (on !== back.autoEncount()) back.setAutoEncount(on); },
         quick: () => quick,
+        towerFloor: () => towerFloor, // 刷楼：战斗画面开场画"不允许快速战斗"横幅
     names: () => settings.names,
         aiSettings: () => loadAi(selfStatus?.name ?? ""),
         aiMemory: () => aiMemory(selfStatus?.name ?? ""),
