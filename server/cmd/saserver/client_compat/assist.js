@@ -1393,7 +1393,7 @@ export class FieldAssist {
     for (const [mode, label] of Object.entries(battleModes)) element("option", label, this.battleMode, { value: mode });
     this.battleMode.onchange = () => this.host.setBattleMode(this.battleMode.value);
     element("small", "自动和快速都用智能出招。切换战斗画面从下一场生效。", battle);
-    const battleSettings = element("button", "辅助设置", battle, { type: "button" });
+    const battleSettings = element("button", "战斗设置", battle, { type: "button" });
     battleSettings.onclick = () => {
       battleSettings.blur();
       this.openSettings();
@@ -1626,9 +1626,9 @@ export class FieldAssist {
   }
 
   mountSettings(parent) {
-    const dialog = this.settings = element("dialog", "", parent, { class: "sa-assist-settings", "aria-label": "辅助设置" });
+    const dialog = this.settings = element("dialog", "", parent, { class: "sa-assist-settings", "aria-label": "战斗设置" });
     const heading = element("div", "", dialog, { class: "sa-assist-heading" });
-    element("strong", "辅助设置", heading);
+    element("strong", "战斗设置", heading);
     const close = element("button", "关闭", heading, { type: "button" });
     close.onclick = () => dialog.close();
     const tabs = element("nav", "", dialog, { class: "sa-assist-tabs", "aria-label": "设置分类" });

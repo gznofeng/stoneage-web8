@@ -354,7 +354,7 @@ const ITEM_FLAG`,
 	}
 	menus := patchClientScript(client, "dist/menus.js",
 		`"    战斗设定  ", "sys-ai")) { this.systemOpen = false; this.ai.show(this.host.status?.name ?? ""); }`,
-		`"    辅助设置  ", "sys-ai")) { this.systemOpen = false; this.host.assistSettings(); }`,
+		`"    战斗设置  ", "sys-ai")) { this.systemOpen = false; this.host.assistSettings(); }`,
 		`export function saveSettings() {`, `if (settings.quickBattle && settings.autoBattle) setBattleMode("quick");
 export function getBattleMode() {
   return settings.quickBattle ? "quick" : settings.autoBattle ? "auto" : "manual";
