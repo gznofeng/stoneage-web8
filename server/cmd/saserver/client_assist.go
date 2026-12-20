@@ -96,9 +96,8 @@ let screen         = { frame() {} };`,
     battle = null;`,
 		`    screen.leave?.(); screen = s; s.enter?.();`, `    screen.leave?.(); screen = s; s.enter?.();
     if (!field) assist.character("");`,
-		`      const quick = settings.quickBattle && !m.watch && !m.pvp;`, `      const quick = settings.quickBattle && !m.watch && !m.pvp;
-      assist.battleStarted(m, quick);`,
-		`      const autoEnds = settings.autoBattle || quick;`, `      const autoEnds = settings.autoBattle || quick ||
+		`      const autoEnds = settings.autoBattle || quick;`, `      assist.battleStarted(m, quick);
+      const autoEnds = settings.autoBattle || quick ||
         (getBattleMode() === "quick" && !m.watch && !m.pvp) ||
         (!!assist.run && !assist.run.paused && !m.watch && !m.pvp && !m.event) ||
         assist.battleOptions(m).flee || assist.battleOptions(m).train || !!assist.battleOptions(m).capture;`,
