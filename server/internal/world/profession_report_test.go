@@ -3,11 +3,15 @@ package world
 import (
 	"strings"
 	"testing"
+
+	"sa/server/internal/data"
 )
 
 func TestProfessionReportIncludesPassiveGain(t *testing.T) {
-	w, db, _ := setup(t)
+	w, db, g := setup(t)
 	c, cl := besideNPC(t, w, db, "passivereport", transNPC(t, w))
+	if g.ProfessionSkills == nil { g.ProfessionSkills = map[int]data.ProfessionSkill{} }
+	g.ProfessionSkills[28] = data.ProfessionSkill{ID: 28, Class: professionFighter, Name: "棍熟练度"}
 	id := int(c.ID)
 	w.Do(func() {
 		p := w.players[id]
