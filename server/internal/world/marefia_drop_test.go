@@ -8,7 +8,7 @@ import (
 )
 
 // 私服：四灵兽（group 830..833）不必带任务项链也会出现（appearFree），
-// 只掉落极品灵项链（19629..19632，30‰），不再掉四灵石（灵石另有出处）。
+// 只掉落极品灵项链（19629..19632，基础 6‰；乘 rules.dropRate=5 后实际 3%），不再掉四灵石（灵石另有出处）。
 func TestMarefiaStoneDrops(t *testing.T) {
 	for color, tc := range []struct {
 		name              string
@@ -34,7 +34,7 @@ func TestMarefiaStoneDrops(t *testing.T) {
 				t.Fatal("missing necklace gate")
 			}
 			d := g.Battle.Enemies[enemy]
-			if d == nil || d.Items[0] != pure || d.ItemProbs[0] != 30 {
+			if d == nil || d.Items[0] != pure || d.ItemProbs[0] != 6 {
 				t.Fatal("unexpected live drop table")
 			}
 			found := false
@@ -56,13 +56,13 @@ func TestMarefiaStoneDrops(t *testing.T) {
 			if !found {
 				t.Error("encounter still requires the necklace")
 			}
-			gotPure := false
-			for seed := uint64(1); seed <= 500; seed++ {
-				f := battle.NewEnemy(battle.EnemySpec{Enemy: d, Temp: g.Battle.Temps[d.TempNo], Level: d.LvMin, DropRate: w.Rules.DropRate}, battle.EnemySlot(0), g.Battle.Skills, rand.New(rand.NewPCG(816, seed)))
+			drops := 0
+			for seed := uint64(1); seed <= 5000; seed++ {
+				f := battle.NewEnemy(battle.EnemySpec{Enemy: d, Temp: g.Battle.Temps[d.TempNo], Level: d.LvMin, DropRate: 5}, battle.EnemySlot(0), g.Battle.Skills, rand.New(rand.NewPCG(816, seed)))
 				for _, it := range f.Drops {
 					switch it {
 					case pure:
-						gotPure = true
+						drops++
 					case stone:
 						t.Fatalf("stone carrier no longer drops the stone, got %d", it)
 					default:
@@ -70,8 +70,9 @@ func TestMarefiaStoneDrops(t *testing.T) {
 					}
 				}
 			}
-			if !gotPure {
-				t.Error("no pure necklace dropped")
+			// 基础 6‰ × rules.dropRate 5 = 30‰：5000 次应约 150 次（3%）。
+			if drops < 100 || drops > 200 {
+				t.Errorf("actual drop rate %d/5000 is not about 3%%", drops)
 			}
 			talkThrough(w, cl, id, grandma)
 			wantItems(t, w, id, "replacement necklace", map[int]int{19624: 1, stone: 0, pure: 0})
