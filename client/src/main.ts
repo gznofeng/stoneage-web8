@@ -9,7 +9,7 @@ import { Renderer } from "./renderer.ts";
 import { LineScreen, CharSelectScreen, LoginScreen, type App, type Screen, CG } from "./screens.ts";
 import { FONT, FONT_FAMILY, FONT_SIZE, InputBox, Mouse, Ui, drawOverlay, fitOverlay, fitView, measure, nameColorOf } from "./ui.ts";
 import { FONT_PAL, Menus, saveSettings, settings } from "./menus.ts";
-import { gem, GEM_POS, AUTO_POS, CHAT_POS, FEATHER_POS, MENU_POS } from "./gem.ts";
+import { gem, FIELD_GEM_POS, FIELD_AUTO_POS, CHAT_POS, FEATHER_POS } from "./gem.ts";
 import { ProfessionTree } from "./professiontree.ts";
 import { ACTION_KEYS } from "./actions.ts";
 import { ETC, FieldPanel } from "./fieldpanel.ts";
@@ -921,23 +921,14 @@ class FieldScreen implements Screen {
     // 完整的聊天记录（额外新功能）：翻页钮上面的钮打开，列出最近 200 行
     if (chatLog.length > 0 && !this.chatWnd && gem.chatFrame(ui, CHAT_POS[0], CHAT_POS[1], "chat-all")) { this.chatWnd = true; this.chatWndScroll = 0; }
     if (ui.hovered("chat-all")) ui.bottomLine = "打开完整的聊天记录（最近 200 行）。";
-    // 右下角悬浮按钮：羽毛传送（精灵的羽毛）、功能菜单（仓库 / 融合材料 / 商城）
+    // 右下角悬浮按钮：一行从左到右 原地遇敌、自动战斗、便捷传送、聊天（聊天在最右）
     if (gem.featherFrame(ui, FEATHER_POS[0], FEATHER_POS[1], "gem-feather")) this.menus.warp.open = !this.menus.warp.open;
     if (ui.hovered("gem-feather")) ui.bottomLine = "精灵的羽毛：点这里打开传送面板（练级点与常用村庄）。";
-    if (gem.menuButton(ui, MENU_POS[0], MENU_POS[1], "gem-menu")) { /* 切换了面板展开/收起 */ }
-    if (ui.hovered("gem-menu")) ui.bottomLine = "功能菜单：仓库、融合材料、商城。";
-    const picked = gem.menuFrame(ui);
-    if (picked === "depot" && !battle) app.net?.send({ t: "OpenDepot" });
-    else if (picked === "fusion") this.menus.warp.toggleFusion();
-    else if (picked === "shop") this.menus.mall.toggle();
-    if (ui.hovered("gem-menu-depot")) ui.bottomLine = "仓库：打开道具仓库 / 宠物仓库（存取不收费）。";
-    if (ui.hovered("gem-menu-fusion")) ui.bottomLine = "融合材料：打开五级营养材料的打怪传送点。";
-    if (ui.hovered("gem-menu-shop")) ui.bottomLine = "商城：点这里打开石币商城与积分商城。";
     // 自动遇敌（恶魔宝石）与自动战斗（投掷斧头）悬浮钮
     const encOn = this.autoEncount();
-    if (gem.frame(ui, GEM_POS[0], GEM_POS[1], encOn, "gem-enc") && !battle) this.setAutoEncount(!encOn);
+    if (gem.frame(ui, FIELD_GEM_POS[0], FIELD_GEM_POS[1], encOn, "gem-enc") && !battle) this.setAutoEncount(!encOn);
     if (ui.hovered("gem-enc")) ui.bottomLine = encOn ? "自动遇敌开着，点这里停止。" : "自动遇敌（恶魔宝石）：点这里开始原地遇敌。";
-    if (gem.autoFrame(ui, AUTO_POS[0], AUTO_POS[1], settings.autoBattle || settings.quickBattle, "gem-auto")) this.menus.toggleAuto();
+    if (gem.autoFrame(ui, FIELD_AUTO_POS[0], FIELD_AUTO_POS[1], settings.autoBattle || settings.quickBattle, "gem-auto")) this.menus.toggleAuto();
     if (ui.hovered("gem-auto")) ui.bottomLine = settings.autoBattle || settings.quickBattle ? "自动战斗开着（快速战斗在战斗设定里切换），点这里关闭自动战斗。" : "自动攻击模式（自动战斗）：点这里开启；快速战斗在战斗设定里切换。";
     // 聊天信息上拉 / 下拉 / 恢复（menu.cpp _SA_LIAOTIAN_ 的三个钮在 (785, 505 / 530 / 555)；原版的图 55260.. 不在资源里，用文字）
     if (settings.chatLines > 0 && chatLog.length > settings.chatLines) {
