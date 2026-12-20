@@ -1012,7 +1012,11 @@ func (p *Pet) necklaceFeeds() [4]int {
 // even if the selected character is ineligible or the growth is capped.
 // 喂完会提示目前地水火风四种灵项链各喂了几条（NecklaceFeeds 记在宠物身上，跟着存档走）。
 func (w *World) useMarefiaNecklace(e *entity, slot int, pet *Pet) {
-	if !petIsMarefia(pet) || pet.Level >= 74 {
+	if !petIsMarefia(pet) {
+		w.sysMsg(e, "只有玛蕾菲雅(MM)才能使用灵项链。", colorYellow)
+		return
+	}
+	if pet.Level >= 74 {
 		w.useUp(e, slot)
 		w.itemsChanged(e)
 		return

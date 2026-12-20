@@ -24,7 +24,6 @@ func TestMarefiaNecklace(t *testing.T) {
 		{2547, 1, [4]int{50, 0, 13, 9}},
 		{1479, 74, [4]int{49, 1, 10, 10}},
 		{2547, 79, [4]int{49, 1, 10, 10}},
-		{petEnemy(t, g, 2).ID, 1, [4]int{49, 1, 10, 10}},
 	} {
 		m := enemyPet(t, w, tc.enemy, tc.level, c.ID)
 		m.Alloc = [4]int{49, 1, 10, 10}
@@ -44,6 +43,39 @@ func TestMarefiaNecklace(t *testing.T) {
 			saved := parsePets(p.char.Pets).Pets[0]
 			if saved.Alloc != tc.want || saved.Rank != rank || p.inv[data.EquipSlots] != nil || parseInventory(p.char.Items)[data.EquipSlots] != nil {
 				t.Errorf("enemy %d lv %d: alloc %v want %v, rank %d want %d", tc.enemy, tc.level, saved.Alloc, tc.want, saved.Rank, rank)
+			}
+		})
+	}
+}
+
+// 只有玛蕾菲雅(MM)能吃灵项链：其他宠物和用在自己身上都拒绝，且不消耗道具。
+func TestMarefiaNecklaceOnlyMM(t *testing.T) {
+	w, db, g := setup(t)
+	c, cl := besideNPC(t, w, db, "onlymm", transNPC(t, w))
+	id := int(c.ID)
+	m := enemyPet(t, w, petEnemy(t, g, 2).ID, 1, c.ID)
+	m.Alloc = [4]int{49, 1, 10, 10}
+	w.Do(func() {
+		p := w.players[id]
+		p.pets.Pets[0] = m
+		p.char.Pets = p.pets.String()
+		it := w.newItem(g.Items[19629])
+		it.Mods[data.ModHP], it.Mods[data.ModAtk], it.Mods[data.ModDef], it.Mods[data.ModQuick] = 8, -2, 3, -1
+		p.inv[data.EquipSlots] = it
+	})
+	for _, target := range []int{1, 0} {
+		cl.take()
+		w.ItemUse(id, data.EquipSlots, target)
+		if got := fmtMsgs(cl.take()); !strings.Contains(got, "玛蕾菲雅") {
+			t.Errorf("target %d: expected only-MM refusal, got %q", target, got)
+		}
+		w.Do(func() {
+			p := w.players[id]
+			if p.inv[data.EquipSlots] == nil {
+				t.Errorf("target %d: non-MM consumed necklace", target)
+			}
+			if saved := parsePets(p.char.Pets).Pets[0]; saved.Alloc != [4]int{49, 1, 10, 10} {
+				t.Errorf("target %d: non-MM alloc changed: %v", target, saved.Alloc)
 			}
 		})
 	}

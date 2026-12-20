@@ -1195,9 +1195,12 @@ function useFieldItem(slot: number, target: number, expected?: string, assistPan
     }
     app.net?.send({ t: "ItemUse", slot, target, guard });
   };
+  if (!pet || !pet.marefia) {
+    app.message("只有玛蕾菲雅(MM)才能使用灵项链。");
+    return;
+  }
   let warning = "";
-  if (!pet?.marefia) warning = "非MM，无增长";
-  else if (pet.level >= 74) warning = "已达74级，无增长";
+  if (pet.level >= 74) warning = "已达74级，无增长";
   else {
     const mods = item.necklace;
     const delta = mods.map((mod, i) => {
