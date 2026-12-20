@@ -65,6 +65,28 @@ func (w *World) cannedSkill(def *data.ItemDef) *data.Skill {
 	return sk
 }
 
+const whiteTigerCannedSkillItem = 33227 // 冰天雪地（白虎限定）技能罐头
+
+// petIsWhiteTiger 按宠物模板名判断白虎系（佩露夏 / 邪兽白虎等）。
+func (w *World) petIsWhiteTiger(pet *Pet) bool {
+	if pet == nil || w.game == nil || w.game.Battle == nil {
+		return false
+	}
+	t := w.game.Battle.Temps[pet.TempNo]
+	return t != nil && (strings.Contains(t.Name, "佩露夏") || strings.Contains(t.Name, "白虎"))
+}
+
+// cannedSkillPetAllowed 限制特定技能罐头只能给指定宠物：33227 仅白虎可用；其他罐头不限。
+func (w *World) cannedSkillPetAllowed(def *data.ItemDef, pet *Pet) bool {
+	if def == nil || pet == nil {
+		return false
+	}
+	if def.ID == whiteTigerCannedSkillItem {
+		return w.petIsWhiteTiger(pet)
+	}
+	return true
+}
+
 // argNum 是 sscanf(strstr(arg, key) + 一个字, "%d")：key 后面的整数（前面的空白可以跳过），找不到 key 或没有数字时 def。
 func argNum(arg, key string, def int) int {
 	i := strings.Index(arg, key)
@@ -216,6 +238,10 @@ func (w *World) applyFieldItem(e *entity, slot, target int, manual bool) {
 		}
 		if pet.Away {
 			w.sysMsg(e, "这只宠物目前无法学习技能。", colorYellow)
+			return
+		}
+		if !w.cannedSkillPetAllowed(def, pet) {
+			w.sysMsg(e, "只有白虎才能使用和学习"+def.Name+"。", colorYellow)
 			return
 		}
 		if w.cannedSkill(def) == nil {
@@ -576,6 +602,10 @@ func (w *World) itemWindowReply(e *entity, win *npcWindow, button int, data_ str
 		return
 	}
 	def := w.game.Items[it.ID]
+	if def != nil && !w.cannedSkillPetAllowed(def, pet) {
+		w.sysMsg(e, "只有白虎才能使用和学习"+def.Name+"。", colorYellow)
+		return
+	}
 	sk := w.cannedSkill(def)
 	if sk == nil {
 		w.sysMsg(e, cannedUnavailable, colorYellow)

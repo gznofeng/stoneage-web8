@@ -45,6 +45,12 @@ func (w *World) residentPetHealingManual(def *data.ItemDef) int {
 }
 
 func (w *World) residentManualFitsPet(def *data.ItemDef, pet *Pet) bool {
+	if def == nil || pet == nil {
+		return false
+	}
+	if def.ID == whiteTigerCannedSkillItem { // 冰天雪地（白虎限定）：仅白虎可用
+		return w.petIsWhiteTiger(pet)
+	}
 	if def.ID != 26043 { // T水罐头，说明标注为虎鲸专属
 		return true
 	}
