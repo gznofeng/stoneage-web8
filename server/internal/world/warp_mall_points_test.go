@@ -55,6 +55,9 @@ func TestMallExcludesUnknownPet(t *testing.T) {
 	if _, ok := mallGoods[24151]; !ok {
 		t.Error("福利lv5弓 24151 应在积分商城")
 	}
+	if _, ok := mallGoods[33226]; !ok {
+		t.Error("福利lv5枪 33226 应在积分商城")
+	}
 }
 
 // 积分不够时拒绝购买，不发货也不扣成负数。

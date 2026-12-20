@@ -35,6 +35,27 @@ func TestWelfareBowSecondMagicColumns(t *testing.T) {
 	}
 }
 
+// 福利lv5枪（33226）：属性与咒术照抄福利lv5弓（24151），只是名称/编号/图标/武器类型改成枪。
+func TestWelfareSpearMatchesBow(t *testing.T) {
+	items, err := LoadItems(filepath.Join("..", "..", "..", "gamedata"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bow, spear := items[24151], items[33226]
+	if bow == nil || spear == nil {
+		t.Fatal("缺福利武器 24151 或 33226")
+	}
+	if spear.Name != "福利lv5枪" || spear.Type != ItemSpear || spear.Image != 20436 {
+		t.Errorf("33226 应是枪：%+v", spear)
+	}
+	if spear.AttackMin != bow.AttackMin || spear.AttackMax != bow.AttackMax ||
+		spear.Mods != bow.Mods || spear.MagicID != bow.MagicID || spear.MagicMP != bow.MagicMP ||
+		spear.MagicID2 != bow.MagicID2 || spear.MagicMP2 != bow.MagicMP2 ||
+		spear.ExpDays != bow.ExpDays || spear.Argument != bow.Argument || spear.Memo != bow.Memo {
+		t.Errorf("33226 属性或咒术与 24151 不一致：%+v vs %+v", spear, bow)
+	}
+}
+
 // 参考资料里的原版道具不受扩展栏影响（HitBonus 仍是原版第 62 栏）。
 func TestReferenceHitBonusUnaffectedByMagic2(t *testing.T) {
 	pack := os.Getenv("STONEAGE_FISHING_AREA_TEST_DATA")

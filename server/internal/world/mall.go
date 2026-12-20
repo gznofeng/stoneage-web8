@@ -20,6 +20,7 @@ import (
 var mallGoods = map[int]mallItem{
 	12808: {Price: 0, Coin: true},                                   // 豪华船生鱼片（itemset6 ID=12808，原价 10）：石币 0
 	24151: {Price: 10, Coin: false},                                 // 福利lv5弓（30 天有效期，ExpDays=30）：积分 10
+	33226: {Price: 10, Coin: false},                                 // 福利lv5枪（30 天有效期，ExpDays=30）：积分 10
 	32800: {Price: 20, Coin: false},                                 // 职业熟练度饰品lv2（装备在装饰品位置：战斗结束职业技能熟练度×2）：积分 20
 	32810: {Price: 10, Coin: false},                                 // 年兽礼盒（随机一只年兽）：积分 10
 	2240:  {Price: 50, Coin: false},                                 // 宠技罐头（习得撕裂伤口1，Argument=615）：积分 50
@@ -29,7 +30,7 @@ var mallGoods = map[int]mallItem{
 	3104:  {Price: 12, Coin: false, Pet: 3104, Lv: 1, Name: "6.0成长 水10 邦司凉朵"},
 	3102:  {Price: 12, Coin: false, Pet: 3102, Lv: 1, Name: "6.0成长 火1风9 斑尼迪克"},
 	33224: {Price: 10, Coin: false}, // 斑尼迪克骑乘证明（RIDE_PET13，双击学骑斑尼迪克）：积分 10
- 	26017: {Price: 50, Coin: false}, // 白虎骑乘学习同意书（RIDE_PET12，双击学骑佩露夏）：积分 50
+	26017: {Price: 50, Coin: false}, // 白虎骑乘学习同意书（RIDE_PET12，双击学骑佩露夏）：积分 50
 	2546:  {Price: 18, Coin: false, Pet: 2546, Lv: 1, Name: "6.2成长 火5风5 六转机械人龙"},
 	18049: {Price: 25, Coin: false, Pet: 18049, Lv: 1, Name: "6.4成长 风10 风暴"},
 	20025: {Price: 35, Coin: false, Pet: 20025, Lv: 1, Name: "6.5成长 地5水5 Rebirth艾迪希洛"},
@@ -88,7 +89,7 @@ func (w *World) MallBuy(charID int, item, count int) {
 			return
 		}
 		total := g.Price * count
-		pointsNow := 0 // 积分购买时扣完的余额（给最后的提示用）
+		pointsNow := 0                                  // 积分购买时扣完的余额（给最后的提示用）
 		if g.Coin && total > 0 && e.char.Gold < total { // 石币：存在角色上（买完再扣，按实际买到的个数）
 			w.sysMsg(e, fmt.Sprintf("石币不够，买 %d 个「%s」要 %d 石币。", count, def.Name, total), colorYellow)
 			return
