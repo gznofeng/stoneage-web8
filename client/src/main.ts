@@ -835,7 +835,7 @@ class FieldScreen implements Screen {
     if (keyPressed.has("Enter") && !modal && !this.input) this.openChatInput();
     // Ctrl+R：把上次密语的对象填进输入行（原版 chat.cpp 的 JOY_CTRL_R）
     if (keyPressed.has("Ctrl+r") && !modal && !this.input && lastTell) this.openChatInput(`/tell ${lastTell} `);
-    f.locked = this.menus.vendor.open || !!f.self?.vendor; // 摆着摊 / 看着摊位不能走（iOnStreetVendor）
+    f.locked = this.menus.vendor.open && this.menus.vendor.mode === "buy"; // H5 改（从旧服同步）：只有看着别人的摊不能走；摆摊可以走动（摊位留在地上，招牌带在摊位实体上）
     f.wantDir = this.input || battle ? -1 : keyDir(); // 快速战斗中留在地图画面，但不能走
     this.encountFrame(f, now);
 
@@ -851,7 +851,7 @@ class FieldScreen implements Screen {
       // 单击：点到 NPC（或地上的宠物）就走过去说话，点地面就走到那一格（两次点击至少间隔 250ms，MOVE_CLICK_WAIT_TIME）
       this.moveTick = now;
       const npc = f.actorAt(mouse.x, mouse.y);
-      if (npc && (npc.kind === "npc" || npc.kind === "pet")) { this.talkTarget = npc.id; f.target = [npc.x, npc.y]; } // 地上的宠物也能点来说话（PET_Talkfunc）
+      if (npc && (npc.kind === "npc" || npc.kind === "pet" || npc.kind === "vendor")) { this.talkTarget = npc.id; f.target = [npc.x, npc.y]; } // 地上的宠物也能点来说话（PET_Talkfunc）；摊位实体点了按摆摊处理
       else { this.talkTarget = null; f.target = grid; }
     }
     // 地上的东西：滑鼠停着时下方显示名字（道具名、"N Stone"、宠物"名字  Lv：N"）

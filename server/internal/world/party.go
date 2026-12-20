@@ -485,7 +485,7 @@ func (w *World) broadcastMark(e *entity) {
 // mark 是 e 头上的记号：队长、战斗 / 求救、交易中（CHAR_ACTTRADE：交易与摆摊的买卖双方）、摊位名（CHAR_STREETVENDOR_OPEN）。
 func (e *entity) mark() *proto.ObjMark {
 	m := &proto.ObjMark{ID: e.id, Leader: e.isLeader(), Trade: e.trade != nil || e.buying != nil || (e.stall != nil && e.stall.who != nil)}
-	if e.stall != nil {
+	if e.kind == "vendor" && e.stall != nil { // 摊位名画在地上的摊位实体上（摊主走开了招牌还在原地）
 		m.Vendor = e.stall.title
 	}
 	if e.watch != nil {

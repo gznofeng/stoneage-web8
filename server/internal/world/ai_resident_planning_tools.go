@@ -130,7 +130,7 @@ func (w *World) residentReadPetAcquisition(e *entity) residentPetAcquisitionChec
 	}
 	for _, seller := range w.floors[e.floor] {
 		distance := chebyshev(e, seller)
-		if seller == e || seller.stall == nil || seller.stall.who != nil || seller.hidden() || distance == 0 || distance > 5 {
+		if seller == e || seller.kind == "vendor" || seller.stall == nil || seller.stall.who != nil || seller.hidden() || distance == 0 || distance > 5 {
 			continue
 		}
 		for _, entry := range seller.stall.entries {

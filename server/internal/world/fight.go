@@ -309,6 +309,7 @@ func (w *World) joinRoom(room *battleRoom, m *entity, slot int) {
 func (w *World) joinEncounter(room *battleRoom, m *entity, slot int, departing bool) {
 	w.cancelTrade(m)
 	m.clearAction()
+	w.vendorClear(m) // 开打先收摊（H5 改，从旧服同步：摆摊可以走动，不会摆着摊开打）
 	if m.aiActor != nil {
 		r := m.aiActor.resident
 		if r == nil || !w.aiActors.adaptiveTraining {

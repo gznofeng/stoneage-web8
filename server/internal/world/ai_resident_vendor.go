@@ -215,7 +215,7 @@ func (w *World) shopResidentVendors(e *entity) bool {
 	var seller *entity
 	buyIndex, bestDist, bestPrice := -1, 0, 0
 	for _, other := range w.floors[e.floor] {
-		if other == e || other.stall == nil || other.stall.who != nil || other.hidden() {
+		if other == e || other.kind == "vendor" || other.stall == nil || other.stall.who != nil || other.hidden() {
 			continue
 		}
 		distance := chebyshev(e, other)

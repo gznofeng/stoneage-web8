@@ -226,6 +226,8 @@ type World struct {
 	partyWarping     bool // 正在把队员跟着队长传送
 	battleSeq        int  // 战斗的编号（地图上的战斗记号 CG_VS_MARK 按它轮换）
 	tileArrivalSeq   uint64
+	vendorSeq        int             // 编摆摊实体的 id（vendor.go，vendorIDBase 起）
+	vendorOffline    map[int]*entity // 离线摆摊：角色 ID → 摊主实体（连线已换 nopClient；摊位实体留在地图上；上线 / 卖完 / 收摊才撤）
 
 	blockingGround map[[3]int]int // floor, x, y → number of blocking items
 
@@ -264,7 +266,7 @@ type World struct {
 // New 创建一条线路的世界。seed 决定 NPC 的随机出生位置（不同线路的 NPC 站位可以不同）。
 func New(game *data.Game, db store.Store, log *slog.Logger, seed int64) *World {
 	w := &World{game: game, db: db, log: log, cmds: make(chan func(), 1024),
-		floors: map[int]map[int]*entity{}, players: map[int]*entity{}, now: time.Now,
+		floors: map[int]map[int]*entity{}, players: map[int]*entity{}, vendorOffline: map[int]*entity{}, now: time.Now,
 		rnd: rand.New(rand.NewPCG(uint64(seed), 1)), saves: make(chan func(), 4096), started: time.Now(),
 		quizzes: map[int]*quizState{}, wake: make(chan struct{}, 1), Rules: DefaultRules()}
 
@@ -542,6 +544,9 @@ func (w *World) Enter(c store.Character, cl Client) {
 		w.sendQuests(e)
 		w.sendPoints(e) // 账号积分（积分商城显示用）
 		w.placeOnFloor(e, c.Floor, c.X, c.Y, c.Dir)
+		// 离线摆摊：把留在地图上的摊位接回来（道具与宠物都解析完了，摊位的引用换成新实体的）。
+		// 要放在 placeOnFloor 之后：placeOnFloor 会 vendorClear（被传送走时收摊），先挂上会被它自己收掉。
+		w.vendorOfflineReclaim(e)
 		if fromArena {
 			w.save(e)
 			w.sysMsg(e, "重新登录已返回场外。准备期间可找家族对战向导重新入场。", colorYellow)
@@ -647,6 +652,45 @@ func (w *World) leave(e *entity) {
 	w.abandonBattle(e)
 	w.removeAIActorPet(e)
 	w.cancelTrade(e)
+	w.vendorLeave(e) // 看着别人的摊就先放下（buying 残留会让卖家一直"交易中"，别的买家也打不开这个摊）
+	// 离线摆摊（H5 新增，从旧服同步）：开张的角色下线不收摊——地上的摊位实体照旧（买家照常买），玩家实体下线
+	// （摊主记在 vendorOffline，不挡这个位置再登录）；货款照走账号积分；再上线时 Enter 把摊位接回来，
+	// 卖完 / 收摊才真正撤掉（vendorOfflineRemove）。摊位是内存态，服务器重启会丢（道具与宠物在登出存档里，不损失）。
+	if e.stall != nil && e.aiActor == nil {
+		w.buyingClear(e) // 它正在看别人的摊就先放下
+		w.leaveParty(e, true)
+		if o := w.followPetOf(e); o != nil {
+			if !w.pickupFollowPet(e, o) {
+				// Keep the full-roster follower in the owner's save only.
+				w.removeGround(o)
+				e.follow = nil
+			}
+		}
+		e.client = nopClient{}          // 离线摊主没有连线：Send 全部无害，sysMsg 之类的照发不炸
+		if b := e.stall.who; b != nil { // 正在看摊的买家：放下（不通知的话它头上一直挂着"交易中"）
+			e.stall.who, b.buying = nil, nil
+			b.client.Send(&proto.VendorClose{})
+			w.sysMsg(b, "店家暂时离开了，可以重新打开摊位。", colorYellow)
+			w.broadcastMark(b)
+		}
+		e.buying = nil
+		w.vendorOffline[e.id] = e
+		w.removeFromFloor(e) // 人下线，地上的摊位实体（e.stall.ent）留在原地
+		delete(w.players, e.id)
+		if w.residentPace != nil && w.humanPlayers() == 0 {
+			w.residentPace.resumeAt = w.now().Add(residentIdleDelay)
+		}
+		w.notifyLoginLogout(e, false)
+		w.famLogout(e)
+		w.save(e)
+		w.saveProgress(e)
+		if ent := e.stall.ent; ent != nil {
+			w.log.Info("离线摆摊", "char", e.name, "floor", ent.floor, "x", ent.x, "y", ent.y)
+		} else {
+			w.log.Info("离线摆摊", "char", e.name)
+		}
+		return
+	}
 	w.vendorClear(e)
 	w.dropItemsAtLogout(e)
 	w.leaveParty(e, true) // _CHAR_logout：CHAR_DischargeParty
@@ -706,8 +750,9 @@ func (w *World) warpClosedReason(warp data.Warp) string {
 }
 
 func (w *World) movePlayer(e *entity, x, y, dir int) {
-	if e.fight != nil || e.watch != nil || e.isFollower() || e.trade != nil || e.stall != nil || e.buying != nil {
-		// 战斗中（含观战）不能走；队员不能自己走（CHAR_walk_init 只收转身）；交易中不能走；摆摊中、看别人的摊位时也不能走（iOnStreetVendor）
+	if e.fight != nil || e.watch != nil || e.isFollower() || e.trade != nil || (e.stall != nil && e.aiActor != nil) || e.buying != nil {
+		// 战斗中（含观战）不能走；队员不能自己走（CHAR_walk_init 只收转身）；交易中不能走；看别人的摊位时也不能走（iOnStreetVendor）。
+		// 摆摊中可以走（H5 改，从旧服同步：摆摊不固定人物，摊位留在地上，人走开照常营业）；开打时 joinEncounter 会先收摊；AI 居民摆摊时照旧不动。
 		e.client.Send(&proto.PosCorrect{X: e.x, Y: e.y, Dir: e.dir})
 		return
 	}
@@ -844,6 +889,13 @@ func (w *World) Talk(charID, npcID int) {
 			if max(abs(n.x-p.x), abs(n.y-p.y)) <= 1 {
 				w.face(p, n)
 				w.petTalk(p, n, "")
+			}
+			return
+		}
+		if n != nil && n.kind == "vendor" && !p.busy() { // 点地上的摊位实体：照摆摊钮处理（vendorOpen 面前扫描会找到它，H5 改，从旧服同步）
+			if max(abs(n.x-p.x), abs(n.y-p.y)) <= 1 {
+				w.face(p, n)
+				w.vendorOpen(p)
 			}
 			return
 		}

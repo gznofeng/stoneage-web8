@@ -2,7 +2,7 @@
 // 原版的底图（35240 一带）不在这套资源里，窗口自己画：
 //   设定窗口：标题输入框、道具栏与宠物栏的清单（每页 10 行，点一行就加进贩卖清单并输入价钱，再点一次取消），"开张" / "取消"。
 //     送 Vendor cmd set（kinds / slots / prices），最多 20 项（MAX_SELL_ITEM）。
-//   购买窗口：店家的摊位名、清单（点一行勾选，"详情"要那一项的资料显示在下方），合计、身上的石币，"购买" / "离开"。
+//   购买窗口：店家的摊位名、清单（点一行勾选，"详情"要那一项的资料显示在下方），合计、我的积分，"购买" / "离开"。
 //   摆着摊、看着摊位时都不能走（服务端挡，这里 Field.locked 也不送 Move）。
 
 import type { InvItem, PetInfo, S2CVendorDetail, S2CVendorList, VendorEntry } from "./proto.gen.ts";
@@ -15,6 +15,7 @@ export interface VendorHost {
   pets(): PetInfo[];
   ridePet(): number;
   gold(): number;
+  points(): number; // 账号积分（摆摊用积分交易，同账号的角色共用）
   send(cmd: string, title?: string, kinds?: number[], slots?: number[], prices?: number[]): void;
   chat(text: string, color: string): void;
 }
@@ -110,7 +111,7 @@ export class VendorWindow {
     ui.box(x + 106, y + 42, x + 314, y + 62, "rgba(255,255,255,0.35)", false);
     ui.text(x + 330, y + 44, "（最多 8 个中文字，空白就是\"欢迎光临!!\"）", FONT.GRAY);
     ui.text(x + 28, y + 72, "卖", FONT.AQUA); ui.text(x + 60, y + 72, "道具 / 宠物", FONT.AQUA);
-    ui.text(x + 330, y + 72, "数量 / 等级", FONT.AQUA); ui.text(x + 450, y + 72, "价钱（石币）", FONT.AQUA);
+    ui.text(x + 330, y + 72, "数量 / 等级", FONT.AQUA); ui.text(x + 450, y + 72, "价钱（积分）", FONT.AQUA);
     ui.box(x + 24, y + 90, x + W * 64 - 24, y + 91, "rgba(255,255,255,0.25)", true);
     const rows = this.setupRows(), pages = Math.max(1, Math.ceil(rows.length / PAGE));
     this.page = Math.min(this.page, pages - 1);
@@ -209,7 +210,7 @@ export class VendorWindow {
     } else ui.text(x + 28, dy, "按\"详情\"看一项的资料。", FONT.GRAY);
     const total = this.entries.filter((e) => this.chosen.has(e.index)).reduce((a, e) => a + e.price, 0);
     const by = y + H * 48 - 40;
-    ui.text(x + 28, by, `合计 ${total} 石币　　身上 ${this.host.gold()} 石币`, total > this.host.gold() ? FONT.RED : FONT.WHITE);
+    ui.text(x + 28, by, `合计 ${total} 积分　　我的积分 ${this.host.points()}`, total > this.host.points() ? FONT.RED : FONT.WHITE);
     if (pages > 1) {
       if (ui.text(x + 300, by, "◀", FONT.AQUA, "vendor-bpp") && this.page > 0) this.page--;
       if (ui.text(x + 324, by, "▶", FONT.AQUA, "vendor-bnp") && this.page < pages - 1) this.page++;

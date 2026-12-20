@@ -748,20 +748,23 @@ export class Field {
       const ex = sx(ax, ay), ey = sy(ax, ay);
       if (ex < -100 || ey < -100 || ex > W + 100 || ey > H + 200) continue;
       const walking = a.moving(now) || (a === s && (this.wantDir >= 0 || this.target !== null));
-      const f = a.frameOf(this.assets, now, walking);
+      const f = a.kind === "vendor" ? null : a.frameOf(this.assets, now, walking); // 摊位实体（H5，从旧服同步）：图号 0，不画本体只画招牌
       if (a.se) { sfx(a.se, ex); a.se = 0; }
       const q = f && this.imageQuad(f[0], ex + f[1], ey + f[2]);
       if (q) {
         const flat = a.kind === "item" || a.kind === "gold"; // 地上的道具与石币贴着地面，同一格的人画在它上面
         chars.push({ depth: ey + (flat ? 0 : 0.5), q, gx: Math.round(ax), gy: Math.round(ay), tx: 1, ty: 1 });
         if (a !== s) this.actorRects.push([a, q.x, q.y, q.x + q.w, q.y + q.h]);
+      } else if (a.kind === "vendor" && a !== s) {
+        // 摊位实体（H5）不画本体：给它一个脚点周围的点击矩形（招牌三件套的范围），点了走过去看摊
+        this.actorRects.push([a, ex - 40, ey - 100, ex + 40, ey + 20]);
       }
       let top = q ? q.y - 4 : ey - 70;
       if (a.vendor) top = Math.min(top, ey - 114); // 摆摊时名字挪到招牌上面
       if (a.kind === "item" || a.kind === "gold") continue; // 地上的道具与石币不标名字，滑鼠停着时显示在下方
       // 名字颜色按转生次数（mouse.cpp：滑鼠停着时头上的名字用 itemNameColor，就是 C 字串第 9 段）：0 转白、1 黄、2 绿、3 青、4 红、5 紫、6 转淡蓝；
-      // NPC 一律白色，自己也按自己的转生次数（Status.nameColor）
-      if (a === s || this.showNames) labels.push({ x: ex, y: top, text: a.name, color: nameColorOf(a.nameColor) });
+      // NPC 一律白色，自己也按自己的转生次数（Status.nameColor）；摊位实体不标名字（摊位名画在招牌上）
+      if (a.kind !== "vendor" && (a === s || this.showNames)) labels.push({ x: ex, y: top, text: a.name, color: nameColorOf(a.nameColor) });
       // 家族名（character.cpp：别人的家族名在名字上方 13 像素，自己的不画）
       const fam = a !== s && a.family && this.showNames ? 16 : 0;
       if (fam) labels.push({ x: ex, y: top - fam, text: a.family, color: "#ffffff" });

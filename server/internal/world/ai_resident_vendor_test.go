@@ -316,11 +316,21 @@ func TestResidentStallAvoidsWarpAndWalksToOpenSpot(t *testing.T) {
 		if !opened {
 			t.Fatalf("resident never opened a stall; ended at %d,%d", seller.x, seller.y)
 		}
-		// 自己的摊位占着这格，先摘下来再按规则判断。
+		// 自己的摊位占着这格（摊主实体与地上的摊位实体都带 stall），先摘下来再按规则判断。
 		st := seller.stall
 		seller.stall = nil
+		var ent *entity
+		if st != nil {
+			ent = st.ent
+			if ent != nil {
+				ent.stall = nil
+			}
+		}
 		if !w.residentStallSpotOK(seller.floor, seller.x, seller.y) {
 			t.Errorf("stall opened at %d,%d, which is not an allowed spot", seller.x, seller.y)
+		}
+		if ent != nil {
+			ent.stall = st
 		}
 		seller.stall = st
 		if _, warp := w.game.WarpAt(seller.floor, seller.x, seller.y); warp {
