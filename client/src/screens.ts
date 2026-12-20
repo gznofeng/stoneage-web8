@@ -58,8 +58,8 @@ export class LoginScreen implements Screen {
   private pass!: InputBox;
   private passMd5 = ""; // 上次登录记住的密码（MD5，本机 localStorage）；输入框里重新输入时以输入的为准
   private busy = false;
-  // H5 新增的找回密码对话框（账号 / 安全码 / 新密码 / 确认）；注册入口已关闭（账号由管理员开通）
-  private dialog: "reset" | null = null;
+  // H5 新增的两个对话框（原版账号由官网注册、找回密码也在官网）：注册（账号 / 密码 / 确认密码 / 安全码）、找回密码（账号 / 安全码 / 新密码 / 确认）
+  private dialog: "register" | "reset" | null = null;
   private fields: InputBox[] = [];
   private switchAccount: boolean; // 「切换帐号」进来的：只带账号回来，密码不自动登录（额外新功能）
   constructor(app: App, switchAccount = false) { this.app = app; this.switchAccount = switchAccount; }
@@ -99,21 +99,25 @@ export class LoginScreen implements Screen {
     if (quit) { ui.image(CG.ID_PASS_QUIT, 401, 306); ui.bottomLine = "结束游戏。"; }
     if (ui.clicked("ok")) this.submit("Login");
     if (ui.clicked("quit")) { this.id.value = ""; this.pass.value = ""; this.passMd5 = ""; this.id.focus(); }
-    // H5 新增：原版账号由官网注册。注册入口已关闭（账号由管理员开通），只保留找回密码。
-    // 连结在账号 / 密码木框（x 452..552，中心 502）正下方居中
+    // H5 新增：原版账号由官网注册，这里提供注册与找回密码的入口
+    // 两个连结在账号 / 密码木框（x 452..552，中心 502）正下方居中，各占一行
     const cx = 502;
+    if (ui.textButton(cx - measure("注册新账号") / 2, 224, "注册新账号", FONT.YELLOW, "register")) this.openDialog("register");
+    if (ui.hovered("register")) ui.bottomLine = "填写账号、密码与安全码注册新账号。";
     if (ui.textButton(cx - measure("找回密码") / 2, 246, "找回密码", FONT.AQUA, "reset")) this.openDialog("reset");
     if (ui.hovered("reset")) ui.bottomLine = "用注册时填的安全码重设密码。";
   }
 
-  // ---------------- 找回密码对话框 ----------------
+  // ---------------- 注册 / 找回密码对话框 ----------------
   private static readonly DLG_X = 208; private static readonly DLG_Y = 150; // 6×5 格的窗口（384×240）
-  private static readonly ROWS: Record<"reset", { label: string; password: boolean; max: number }[]> = {
+  private static readonly ROWS: Record<"register" | "reset", { label: string; password: boolean; max: number }[]> = {
+    register: [{ label: "账　　号", password: false, max: 16 }, { label: "密　　码", password: true, max: 64 },
+      { label: "确认密码", password: true, max: 64 }, { label: "安 全 码", password: true, max: 32 }],
     reset: [{ label: "账　　号", password: false, max: 16 }, { label: "安 全 码", password: true, max: 32 },
       { label: "新 密 码", password: true, max: 64 }, { label: "确认密码", password: true, max: 64 }],
   };
 
-  private openDialog(kind: "reset") {
+  private openDialog(kind: "register" | "reset") {
     this.closeDialog();
     this.dialog = kind;
     this.id.el.style.display = "none"; this.pass.el.style.display = "none"; // 登录页的输入框先藏起来
@@ -149,7 +153,7 @@ export class LoginScreen implements Screen {
     if (this.msgOpen) return; // 提示窗（main.ts 的 modal）画在最上面，这时对话框不画
     ui.window(x, y, 6, 5, "login-dlg");
     ui.box(x + 22, y + 10, x + 362, y + 230, "rgba(0,0,0,0.55)", true);
-    const title = "找回密码";
+    const title = kind === "register" ? "注册新账号" : "找回密码";
     ui.text(x + (384 - measure(title)) / 2, y + 22, title, FONT.YELLOW);
     LoginScreen.ROWS[kind].forEach((r, i) => {
       const ry = y + 66 + i * 32;
@@ -157,16 +161,16 @@ export class LoginScreen implements Screen {
       ui.box(x + 116, ry - 2, x + 324, ry + 18, "rgba(255,255,255,0.35)", false);
       if (ui.hitBox(x + 116, ry - 2, x + 324, ry + 18, `dlg-f${i}`, false) && ui.clicked(`dlg-f${i}`)) this.fields[i].focus();
     });
-    const hint = "安全码连错几次会暂时锁住。";
+    const hint = kind === "register" ? "密码 8–64 位；安全码 4–32 位，找回密码时要用，请记好。" : "安全码连错几次会暂时锁住。";
     ui.text(x + 24, y + 196, hint, FONT.GRAY);
-    const okLabel = "重　设";
+    const okLabel = kind === "register" ? "注　册" : "重　设";
     if (ui.textButton(x + 110, y + 214, okLabel, FONT.YELLOW, "dlg-ok")) this.submitDialog();
     if (ui.textButton(x + 230, y + 214, "取　消", FONT.AQUA, "dlg-cancel")) this.closeDialog();
   }
 
   private async submitDialog() {
     if (this.busy || !this.dialog) return;
-    const v = this.fields.map((f) => f.value);
+    const kind = this.dialog, v = this.fields.map((f) => f.value);
     const account = v[0].trim();
     const check = (password: string, confirm: string, secret: string): string | null => {
       if (!account) return "请输入账号！";
@@ -176,17 +180,29 @@ export class LoginScreen implements Screen {
       if (secret.length < 4 || secret.length > 32) return "安全码要 4–32 位。";
       return null;
     };
-    const err = check(v[2], v[3], v[1]);
+    const err = kind === "register" ? check(v[1], v[2], v[3]) : check(v[2], v[3], v[1]);
     if (err) { this.say(err); return; }
     this.busy = true;
     try {
       const net = await this.app.connect();
-      net.send({ t: "ResetPassword", account, secret: md5(v[1]), password: md5(v[2]) });
-      const r = await net.once("AuthResult");
-      if (r.message.includes("已重设")) {
-        this.closeDialog(); this.id.value = account; this.pass.value = "";
-        this.app.message(r.message, () => this.pass.focus());
-      } else this.say(r.message);
+      if (kind === "register") {
+        net.send({ t: "Register", account, password: md5(v[1]), secret: md5(v[3]) }); // 密码与安全码都只送 MD5
+        const r = await net.once("AuthResult");
+        if (!r.ok) { this.say(r.message); return; }
+        this.closeDialog();
+        this.id.value = account; this.pass.value = "";
+        try { localStorage.setItem("sa-account", account); } catch {}
+        const list = await net.once("ServerList");
+        this.app.groups = list.groups;
+        this.app.go(new LineScreen(this.app));
+      } else {
+        net.send({ t: "ResetPassword", account, secret: md5(v[1]), password: md5(v[2]) });
+        const r = await net.once("AuthResult");
+        if (r.message.includes("已重设")) {
+          this.closeDialog(); this.id.value = account; this.pass.value = "";
+          this.app.message(r.message, () => this.pass.focus());
+        } else this.say(r.message);
+      }
     } catch (e) {
       this.say((e as Error).message);
     } finally {
