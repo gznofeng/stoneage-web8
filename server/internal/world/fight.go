@@ -263,19 +263,9 @@ func (w *World) startBattleEncounter(e *entity, enemies []*battle.Fighter, npc *
 		noteResidentTrainingRideBattle(room.members)
 	}
 	b.CanCapture = func(a, d *battle.Fighter) bool { m := room.member(a.Slot); return m != nil && w.canCapture(m, d) }
-	b.NoAbduct = npc != nil || onEnd != nil         // BATTLE_Abduct：有 WinFunc 的战斗带不走人
-	b.OnHit = func(a, d *battle.Fighter, dmg int) { // 装备磨损（crush.go）：打人的与挨打的各自的装备
-		for _, m := range room.members {
-			if m.fight != nil {
-				w.battleCrush(m, m.fight, a, d, dmg)
-			}
-		}
-	}
-	b.OnTooth = func(a, d *battle.Fighter) {
-		if m := room.member(d.Slot); m != nil && d.Slot == m.fight.slot {
-			w.battleTooth(m, m.fight)
-		}
-	}
+	b.NoAbduct = npc != nil || onEnd != nil // BATTLE_Abduct：有 WinFunc 的战斗带不走人
+	// H5 改：装备都不受损——不再注册装备磨损（battleCrush）与啮齿术咬装备（battleTooth）的回调，
+	// 人和宠物身上的装备耐久在战斗里保持不变（crush.go 的原版函数保留，见那里的注释）。
 	b.AttMagics, b.Magics = w.game.Battle.AttMagics, w.game.Battle.Magics
 	// 熟练度等讯息原版用 CHAR_talkToCli 送给施法者 / 受害者，宠物没有连线所以只有玩家自己看得到
 	b.Notice = func(slot int, text string) {

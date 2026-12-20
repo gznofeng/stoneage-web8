@@ -149,13 +149,7 @@ func (w *World) startDuel(c0, c1 *entity) bool {
 		w.joinRoom(room, m, battle.SideOffset+i)
 	}
 	b.CanCapture = func(a, d *battle.Fighter) bool { return false }
-	b.OnHit = func(a, d *battle.Fighter, dmg int) {
-		for _, m := range room.members {
-			if m.fight != nil {
-				w.battleCrush(m, m.fight, a, d, dmg)
-			}
-		}
-	}
+	// H5 改：装备都不受损——决斗里也不磨装备耐久（不再注册 OnHit，同 fight.go）。
 	b.AttMagics, b.Magics = w.game.Battle.AttMagics, w.game.Battle.Magics
 	b.Notice = func(slot int, text string) {
 		if m := room.member(slot); m != nil && slot == m.fight.slot {

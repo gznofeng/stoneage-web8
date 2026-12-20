@@ -51,3 +51,32 @@ func TestItemCrush(t *testing.T) {
 		t.Error("应说因过度损坏而消失")
 	}
 }
+
+// H5 改：装备都不受损——战斗里不再挂装备磨损 / 啮齿术咬装备的回调，装备耐久保持不变。
+func TestBattleDoesNotWearEquipment(t *testing.T) {
+	w, db, g := setup(t)
+	c, _ := petOwner(t, w, db, "nowear", 10, 60)
+	id := int(c.ID)
+	var helm *data.ItemDef
+	for _, d := range g.Items {
+		if data.EquipSlot(d.Type) == data.SlotHead && d.Durability > 0 && d.Level <= 1 && (helm == nil || d.ID < helm.ID) {
+			helm = d
+		}
+	}
+	if helm == nil {
+		t.Skip("没有头盔")
+	}
+	w.Do(func() {
+		e := w.players[id]
+		e.inv[data.SlotHead] = w.newItem(helm)
+		before := itemDur(helm, e.inv[data.SlotHead])
+		en := enemyFighter(w, petEnemy(t, g, 1), 1, battle.EnemySlot(0))
+		w.startBattleWith(e, []*battle.Fighter{en}, nil, nil)
+		if e.fight.b.OnHit != nil || e.fight.b.OnTooth != nil {
+			t.Errorf("battle must not register equipment wear callbacks: onHit=%v onTooth=%v", e.fight.b.OnHit != nil, e.fight.b.OnTooth != nil)
+		}
+		if got := itemDur(helm, e.inv[data.SlotHead]); got != before {
+			t.Errorf("durability changed without wear: %d → %d", before, got)
+		}
+	})
+}
