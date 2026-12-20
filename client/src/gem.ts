@@ -18,11 +18,10 @@ export const AUTO_POS: [number, number] = [778, 273];
 export const FUSION_POS: [number, number] = [778, 323];
 export const SHOP_POS: [number, number] = [778, 423];
 export const DEPOT_POS: [number, number] = [728, 223];
-/** 野外画面右侧一行：从左到右 原地遇敌、自动战斗、便捷传送、聊天。 */
-export const FIELD_GEM_POS: [number, number] = [628, 473];
-export const FIELD_AUTO_POS: [number, number] = [678, 473];
-export const FEATHER_POS: [number, number] = [728, 473];
-export const CHAT_POS: [number, number] = [778, 473];
+/** 野外画面右侧竖排：从上到下 原地遇敌、自动战斗、快速聊天（聊天记录）。 */
+export const FIELD_GEM_POS: [number, number] = [778, 223];
+export const FIELD_AUTO_POS: [number, number] = [778, 273];
+export const CHAT_POS: [number, number] = [778, 323];
 /** 功能菜单总按钮（图标用旅行包裹 item 1986 的 16071，与仓库同图）：点开/收起面板（仓库、融合材料、商城）。 */
 export const MENU_POS: [number, number] = [778, 323];
 /** 面板里三项的位置（总按钮左侧竖排）：仓库、融合材料、商城。 */

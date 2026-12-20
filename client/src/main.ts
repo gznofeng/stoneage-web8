@@ -9,7 +9,7 @@ import { Renderer } from "./renderer.ts";
 import { LineScreen, CharSelectScreen, LoginScreen, type App, type Screen, CG } from "./screens.ts";
 import { FONT, FONT_FAMILY, FONT_SIZE, InputBox, Mouse, Ui, drawOverlay, fitOverlay, fitView, measure, nameColorOf } from "./ui.ts";
 import { FONT_PAL, Menus, saveSettings, settings } from "./menus.ts";
-import { gem, FIELD_GEM_POS, FIELD_AUTO_POS, CHAT_POS, FEATHER_POS } from "./gem.ts";
+import { gem, FIELD_GEM_POS, FIELD_AUTO_POS, CHAT_POS } from "./gem.ts";
 import { ProfessionTree } from "./professiontree.ts";
 import { ACTION_KEYS } from "./actions.ts";
 import { ETC, FieldPanel } from "./fieldpanel.ts";
@@ -921,9 +921,7 @@ class FieldScreen implements Screen {
     // 完整的聊天记录（额外新功能）：翻页钮上面的钮打开，列出最近 200 行
     if (chatLog.length > 0 && !this.chatWnd && gem.chatFrame(ui, CHAT_POS[0], CHAT_POS[1], "chat-all")) { this.chatWnd = true; this.chatWndScroll = 0; }
     if (ui.hovered("chat-all")) ui.bottomLine = "打开完整的聊天记录（最近 200 行）。";
-    // 右下角悬浮按钮：一行从左到右 原地遇敌、自动战斗、便捷传送、聊天（聊天在最右）
-    if (gem.featherFrame(ui, FEATHER_POS[0], FEATHER_POS[1], "gem-feather")) this.menus.warp.open = !this.menus.warp.open;
-    if (ui.hovered("gem-feather")) ui.bottomLine = "精灵的羽毛：点这里打开传送面板（练级点与常用村庄）。";
+    // 右侧竖排悬浮按钮：从上到下 原地遇敌、自动战斗、快速聊天（便捷传送已移到右上角按钮栏）
     // 自动遇敌（恶魔宝石）与自动战斗（投掷斧头）悬浮钮
     const encOn = this.autoEncount();
     if (gem.frame(ui, FIELD_GEM_POS[0], FIELD_GEM_POS[1], encOn, "gem-enc") && !battle) this.setAutoEncount(!encOn);
@@ -1016,9 +1014,10 @@ const professionTree = new ProfessionTree({
   send: (m) => app.net?.send(m as any),
   visible: () => !!field?.self && !!selfStatus && screen instanceof FieldScreen && !battle,
 });
-// 右上角按钮栏：辅助 / 积分商城 / 仓库 / 职业技能树。积分商城弹现有商城对话框并显示积分页，仓库发 OpenDepot。
+// 右上角按钮栏：辅助 / 便捷传送 / 积分商城 / 仓库 / 职业技能树。积分商城弹现有商城对话框并显示积分页，仓库发 OpenDepot。
 let topMallBtn: HTMLButtonElement | null = null;
 let topDepotBtn: HTMLButtonElement | null = null;
+let topWarpBtn: HTMLButtonElement | null = null;
 let topButtonsShown: boolean | null = null;
 function topButtonsVisible(): boolean {
   return !!field?.self && !!selfStatus && screen instanceof FieldScreen && !battle;
@@ -1029,6 +1028,7 @@ function syncTopButtons() {
   topButtonsShown = show;
   if (topMallBtn) topMallBtn.hidden = !show;
   if (topDepotBtn) topDepotBtn.hidden = !show;
+  if (topWarpBtn) topWarpBtn.hidden = !show;
 }
 function mountTopButtons() {
   const bar = (canvas.parentElement as HTMLElement).querySelector(".sa-assist-bar");
@@ -1045,15 +1045,19 @@ function mountTopButtons() {
     btn.addEventListener("click", () => { if (topButtonsVisible()) action(); });
     return btn;
   };
+  const warp = make("便捷传送", "便捷传送：打开传送面板（练级点、村庄、矿区等）", () => {
+    if (screen instanceof FieldScreen) screen.menus.warp.open = !screen.menus.warp.open;
+  });
   const mall = make("积分商城", "积分商城：打开积分商城对话框", () => {
     if (screen instanceof FieldScreen) screen.menus.mall.openPoints();
   });
   const depot = make("仓库", "仓库：打开远程道具仓库 / 宠物仓库（存取不收费）", () => {
     app.net?.send({ t: "OpenDepot" });
   });
-  first.insertAdjacentElement("afterend", mall);
+  first.insertAdjacentElement("afterend", warp);
+  warp.insertAdjacentElement("afterend", mall);
   mall.insertAdjacentElement("afterend", depot);
-  topMallBtn = mall; topDepotBtn = depot;
+  topWarpBtn = warp; topMallBtn = mall; topDepotBtn = depot;
 }
 let frames = 0, fps = 0, fpsAt = performance.now(), workMs = 0;
 let closePendingAt = 0;       // 窗口数减少的时刻（关窗口的声音等 CLOSE_SE_DELAY 再放）
