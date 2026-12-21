@@ -1,6 +1,7 @@
 package world
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -108,17 +109,29 @@ func TestNativeVendorRejectsOversizedItemAndContinuesBatch(t *testing.T) {
 		first := data.EquipSlots
 		seller.inv[first], seller.inv[first+1] = &Item{ID: stackTestMeat, Pile: 100}, &Item{ID: stackTestMeat, Pile: 2}
 		buyer.inv[first] = &Item{ID: stackTestMeat, Pile: 1}
-		buyer.char.Gold, seller.char.Gold = 100, 0
+		buyer.char.Gold, seller.char.Gold = 0, 0
+		ctx := context.Background()
+		db.AddPoints(ctx, buyer.char.AccountID, 100)
+		db.AddPoints(ctx, seller.char.AccountID, 0)
 		w.vendorSet(seller, "叠放测试", []int{0, 0}, []int{first, first + 1}, []int{21, 12})
 		buyer.buying = seller
 		w.vendorBuy(buyer, []int{0, 1})
 		if seller.inv[first] == nil || seller.inv[first].count() != 100 || seller.inv[first+1] != nil ||
 			buyer.inv[first+1] == nil || buyer.inv[first+1].count() != 2 || buyer.inv[first].count() != 1 ||
-			buyer.char.Gold != 88 || seller.char.Gold != 12 {
+			mustPoints(t, db, ctx, buyer.char.AccountID) != 88 || mustPoints(t, db, ctx, seller.char.AccountID) != 12 {
 			t.Error("stall must refuse the first stack and charge only for the second one")
 		}
 	})
 	if !strings.Contains(fmtMsgs(buyerClient.take()), "身上堆叠数上限不足") {
 		t.Fatal("oversized stack did not generate the original rejection message")
 	}
+}
+
+func mustPoints(t *testing.T, db interface{ GetPoints(context.Context, int64) (int, error) }, ctx context.Context, accountID int64) int {
+	t.Helper()
+	n, err := db.GetPoints(ctx, accountID)
+	if err != nil {
+		t.Fatalf("points: %v", err)
+	}
+	return n
 }
