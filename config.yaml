@@ -9,7 +9,7 @@ db: bin/saserver.db       # SQLite 数据库（账号、角色、家族……）
 assets: assets            # 从原客户端导出的资源（tools/asset-export）
 client: client            # 客户端页面（index.html 与 node client/build.mjs 产生的 dist/）
 origins: []               # 额外允许连 WebSocket 的页面来源，例如 [https://example.com]；默认只允许同源
-gms: [gznofeng, ghostla, kena5201]            # GM 的账号名（登录用的账号，可以多个，例如 [admin, tester1]）：系统窗口多一个"GM 指令"选单，别人看不到也用不了
+gms: [gznofeng, ghostla, kena5201, paneltest01]            # GM 的账号名（登录用的账号，可以多个，例如 [admin, tester1]）：系统窗口多一个"GM 指令"选单，别人看不到也用不了
 
 # 萨姆吉尔、玛丽娜丝、加加、卡鲁它那的 1 级出生宠（enemy1.txt 编号，0 为不发）：统一发黑蛙（里昂蛙 1624）
 starterPets: [1624, 1624, 1624, 1624]
