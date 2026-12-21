@@ -37,9 +37,13 @@ func (w *World) loginPets(raw string) *petBag {
 	}
 	switch sprite := b.Pets[b.Ride].Sprite; sprite {
 	case 100307, 100348, 100360:
-		if code, image := w.game.Ride.EquipmentRide(100000, 104052); code == "Cd" && image == 104053 && !w.game.Ride.Rideable(sprite) {
-			b.Ride = -1
-			b.RideInlaySprite = 0
+		if code, image := w.game.Ride.EquipmentRide(100000, 104052); code == "Cd" && image == 104053 {
+			// 换表后这三只走新的骑乘书位（补位证书 19/20/21）；没学过书的老存档才下骑。
+			li := w.game.Ride.LicenceIndex(sprite)
+			if !w.game.Ride.Rideable(sprite) || li < 0 || b.Licence[li/32]&(1<<(li%32)) == 0 {
+				b.Ride = -1
+				b.RideInlaySprite = 0
+			}
 		}
 	}
 	return b
@@ -187,10 +191,8 @@ func (w *World) requestPetRide(e *entity, slot int) bool {
 		return false
 	}
 	if w.mountSprite(e, w.petSprite(p)) == 0 {
-		if w.game.Ride.ManorIndex(w.petSprite(p)) >= 0 {
-			w.sysMsg(e, "需要加入符合条件的庄园家族，或学习这只宠物的骑乘书。", colorYellow)
-		} else if _, sprite := w.game.Ride.EquipmentRide(e.char.Sprite, w.petSprite(p)); sprite > 0 {
-			w.sysMsg(e, "需要穿戴镶有对应宝石的精工装备。", colorYellow)
+		if msg := w.rideUnlockHint(e, w.petSprite(p)); msg != "" {
+			w.sysMsg(e, msg, colorYellow)
 		}
 		return false
 	}
@@ -237,18 +239,27 @@ func (w *World) rideRequirements(e *entity, p *Pet, checkLoyalty bool) string {
 		need = append(need, fmt.Sprintf("宠物最多比你高 %d 级（你 %d 级）", RideLevel, e.char.Level))
 	}
 	if w.mountSprite(e, w.petSprite(p)) == 0 {
-		if mi := w.game.Ride.ManorIndex(w.petSprite(p)); mi >= 0 {
+		sprite := w.petSprite(p)
+		if mi := w.game.Ride.ManorIndex(sprite); mi >= 0 {
 			if !w.canRideManorPet(e, mi) {
 				need = append(need, "符合条件的庄园家族，或这只宠物的骑乘书")
 			} else {
 				need = append(need, "你的人物形象骑不了这只")
 			}
-		} else if _, sprite := w.game.Ride.EquipmentRide(e.char.Sprite, w.petSprite(p)); sprite > 0 {
-			need = append(need, "穿戴镶有对应宝石的精工装备")
-		} else if i := w.game.Ride.LicenceIndex(w.petSprite(p)); i >= 0 && e.pets.Licence[i/32]&(1<<(i%32)) == 0 {
-			need = append(need, "先用这种宠物的骑乘书学会")
 		} else {
-			need = append(need, "你的人物形象骑不了这只（颜色不合）")
+			li := w.game.Ride.LicenceIndex(sprite)
+			needBook := li >= 0 && e.pets.Licence[li/32]&(1<<(li%32)) == 0
+			_, equip := w.game.Ride.EquipmentRide(e.char.Sprite, sprite)
+			switch {
+			case needBook && equip > 0:
+				need = append(need, "先用这种宠物的骑乘书学会，或穿戴镶有对应宝石的精工装备")
+			case needBook:
+				need = append(need, "先用这种宠物的骑乘书学会")
+			case equip > 0:
+				need = append(need, "穿戴镶有对应宝石的精工装备")
+			default:
+				need = append(need, "你的人物形象骑不了这只（颜色不合）")
+			}
 		}
 	}
 	if len(need) == 0 {
@@ -258,10 +269,53 @@ func (w *World) rideRequirements(e *entity, p *Pet, checkLoyalty bool) string {
 }
 
 // dismount：下来（RIDEPET = -1，形象换回拿武器的样子）。
+// rideUnlockHint 是骑乘失败时的提示（PetRide）：按还缺的骑乘书 / 精工装备说清楚。
+func (w *World) rideUnlockHint(e *entity, petSprite int) string {
+	if mi := w.game.Ride.ManorIndex(petSprite); mi >= 0 {
+		if w.canRideManorPet(e, mi) {
+			return "你的人物形象骑不了这只。"
+		}
+		return "需要加入符合条件的庄园家族，或学习这只宠物的骑乘书。"
+	}
+	li := w.game.Ride.LicenceIndex(petSprite)
+	needBook := li >= 0 && e.pets.Licence[li/32]&(1<<(li%32)) == 0
+	_, equip := w.game.Ride.EquipmentRide(e.char.Sprite, petSprite)
+	switch {
+	case needBook && equip > 0:
+		return "需要先学习这只宠物的骑乘书，或穿戴镶有对应宝石的精工装备。"
+	case needBook:
+		return "需要先学习这只宠物的骑乘书。"
+	case equip > 0:
+		return "需要穿戴镶有对应宝石的精工装备。"
+	}
+	return ""
+}
+
 func (w *World) dismount(e *entity) {
 	e.pets.Ride = -1
 	e.pets.RideInlaySprite = 0
 	w.updateSprite(e)
+}
+
+// rideLicenceByName 把骑乘书参数里的宠物名解析成现有骑宠表的证书位。8.0 的 Lua petlist 缺了
+// 精工宠的格子、霍尔克还与里昂蛙共用第 25 位；按宠物实际形象查 LicenceIndex（petlist /
+// 庄园 / 补位证书）最可靠，查不到就沿用参数里的位。
+func (w *World) rideLicenceByName(name string) (int, bool) {
+	if name == "" || w.game.Ride == nil || w.game.Battle == nil {
+		return 0, false
+	}
+	if name == "蓝狗" {
+		name = "拉鲁拉哥"
+	}
+	for _, t := range w.game.Battle.Temps {
+		if t == nil || t.Name != name || t.Image <= 0 {
+			continue
+		}
+		if i := w.game.Ride.LicenceIndex(t.Image); i >= 0 {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 // learnRideItem 是 ITEM_useLearnRideCode：道具参数 "RIDE_PETn|宠物名[|转生次数]"，把证书第 n 位打开（n 每 32 个换下一组），
@@ -282,6 +336,9 @@ func (w *World) learnRideItem(e *entity, slot int, def *data.ItemDef) {
 			w.sysMsg(e, fmt.Sprintf("必须%d转人以上才能学习骑%s。", data.Atoi(f[2]), name), colorYellow)
 		}
 		return
+	}
+	if bit, ok := w.rideLicenceByName(name); ok {
+		n = bit
 	}
 	mask := uint32(1) << (n % 32)
 	newLicence := e.pets.Licence[n/32]&mask == 0

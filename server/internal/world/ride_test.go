@@ -33,7 +33,7 @@ func TestInlayEquipmentRideKeepsOriginalSprite(t *testing.T) {
 		code       string
 	}{
 		{100307, 104100, "Cb"}, {100348, 104112, "Ca"}, {100360, 104137, "Cc"},
-		{104124, 104125, "Cd"}, {100904, 100444, "Ce"}, {100370, 100425, "Cf"}, {100369, 100424, "Cg"},
+		{104104, 104125, "Cd"}, {100904, 100444, "Ce"}, {100370, 100425, "Cf"}, {100369, 100424, "Cg"},
 	} {
 		if rewired {
 			switch row.code {
