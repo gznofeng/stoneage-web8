@@ -19,7 +19,7 @@ func TestStreetVendor(t *testing.T) {
 	sid, bid := int(s.ID), int(b.ID)
 	itemID := 0
 	for id, def := range g.Items {
-		if !def.VanishDrop && !def.CanPile && def.Type == data.ItemOther && def.Name != "" {
+		if !def.VanishDrop && def.Type == data.ItemOther && def.Name != "" {
 			itemID = id
 			break
 		}
@@ -78,9 +78,11 @@ func TestStreetVendor(t *testing.T) {
 	}
 	w.Vendor(bid, "buy", "", nil, []int{0, 1}, nil)
 	msgs := clb.take()
-	list, ok = find[*proto.VendorList](msgs)
-	if !ok || len(list.Entries) != 0 {
-		t.Errorf("买完后清单应是空的：%+v", list)
+	if _, ok := find[*proto.VendorClose](msgs); !ok {
+		t.Error("卖完后买家的摊位窗口应自动关闭")
+	}
+	if _, ok := find[*proto.VendorList](msgs); ok {
+		t.Error("卖完后不应再发空的商品清单")
 	}
 	if !strings.Contains(fmtMsgs(msgs), "买下了") {
 		t.Error("买家应收到买下的讯息")
@@ -108,25 +110,15 @@ func TestStreetVendor(t *testing.T) {
 		if !got || be.pets.freeCount() != PetSlots-1 {
 			t.Errorf("买家应拿到道具与宠物：%v %d", got, be.pets.freeCount())
 		}
-		if !w.vendorSoldOut(se) {
-			t.Error("应卖完")
+		if se.stall != nil || w.players[bid].buying != nil {
+			t.Error("卖完后应自动收摊并清掉买家的摊位状态")
+		}
+		if w.floors[se.floor][entID] != nil {
+			t.Error("卖完后地上的摊位实体应撤掉")
 		}
 	})
 	if !strings.Contains(fmtMsgs(cls.take()), "卖完") {
 		t.Error("店家应收到卖完的讯息")
-	}
-	w.Vendor(sid, "close", "", nil, nil, nil)
-	w.Do(func() {
-		se := w.players[sid]
-		if se.stall != nil || w.players[bid].buying != nil {
-			t.Error("收摊后应清掉双方的状态")
-		}
-		if w.floors[se.floor][entID] != nil {
-			t.Error("收摊后地上的摊位实体应撤掉")
-		}
-	})
-	if _, ok := find[*proto.VendorClose](clb.take()); !ok {
-		t.Error("买家的窗口应关掉")
 	}
 }
 
@@ -227,7 +219,7 @@ func TestStreetVendorOffline(t *testing.T) {
 	sid, bid := int(s.ID), int(b.ID)
 	itemID := 0
 	for id, def := range g.Items {
-		if !def.VanishDrop && !def.CanPile && def.Type == data.ItemOther && def.Name != "" {
+		if !def.VanishDrop && def.Type == data.ItemOther && def.Name != "" {
 			itemID = id
 			break
 		}
@@ -329,7 +321,7 @@ func TestStreetVendorOfflineReclaim(t *testing.T) {
 	sid := int(s.ID)
 	itemID := 0
 	for id, def := range g.Items {
-		if !def.VanishDrop && !def.CanPile && def.Type == data.ItemOther && def.Name != "" {
+		if !def.VanishDrop && def.Type == data.ItemOther && def.Name != "" {
 			itemID = id
 			break
 		}
@@ -482,7 +474,7 @@ func TestStreetVendorStallStaysWhenOwnerWalksAway(t *testing.T) {
 	sid, bid := int(s.ID), int(b.ID)
 	itemID := 0
 	for id, def := range g.Items {
-		if !def.VanishDrop && !def.CanPile && def.Type == data.ItemOther && def.Name != "" {
+		if !def.VanishDrop && def.Type == data.ItemOther && def.Name != "" {
 			itemID = id
 			break
 		}
@@ -540,5 +532,92 @@ func TestStreetVendorStallStaysWhenOwnerWalksAway(t *testing.T) {
 	}
 	if n, _ := db.GetPoints(ctx, s.AccountID); n != 120 {
 		t.Errorf("店家账号应收到 120 积分：%d", n)
+	}
+}
+
+// 卖完最后一件才自动收摊：只卖掉一部分时摊位还在，买家还能继续看剩下的。
+func TestStreetVendorStaysOpenUntilSoldOut(t *testing.T) {
+	w, db, g := setup(t)
+	s, cls := petOwner(t, w, db, "部分店家", 10, 60)
+	b, clb := petOwner(t, w, db, "部分买家", 10, 60)
+	sid, bid := int(s.ID), int(b.ID)
+	itemID := 0
+	for id, def := range g.Items {
+		if !def.VanishDrop && def.Type == data.ItemOther && def.Name != "" {
+			itemID = id
+			break
+		}
+	}
+	if itemID == 0 {
+		t.Fatal("找不到能卖的道具")
+	}
+	ctx := context.Background()
+	db.AddPoints(ctx, b.AccountID, 1000)
+	w.Do(func() {
+		se, be := w.players[sid], w.players[bid]
+		w.addItem(se.inv, &Item{ID: itemID})
+		w.addItem(se.inv, &Item{ID: itemID})
+		be.char.Gold = 0
+		w.placeOnFloor(be, se.floor, se.x+1, se.y, 1)
+		se.char.Items = se.inv.String()
+	})
+	var slots []int
+	w.Do(func() {
+		se := w.players[sid]
+		for i := data.EquipSlots; i < data.ItemSlots; i++ {
+			if se.inv[i] != nil && se.inv[i].ID == itemID {
+				slots = append(slots, i)
+			}
+		}
+	})
+	if len(slots) != 2 {
+		t.Fatalf("需要两格道具：%v", slots)
+	}
+	cls.take()
+	clb.take()
+	w.Vendor(sid, "open", "", nil, nil, nil)
+	cls.take()
+	w.Vendor(sid, "set", "部分摊", []int{0, 0}, slots, []int{50, 60})
+	cls.take()
+	var entID int
+	w.Do(func() {
+		se := w.players[sid]
+		if se.stall == nil || se.stall.ent == nil {
+			t.Error("应开张")
+			return
+		}
+		entID = se.stall.ent.id
+	})
+	w.Vendor(bid, "open", "", nil, nil, nil)
+	clb.take()
+	w.Vendor(bid, "buy", "", nil, []int{0}, nil)
+	msgs := clb.take()
+	if _, ok := find[*proto.VendorClose](msgs); ok {
+		t.Error("还有东西没卖完，不应自动收摊")
+	}
+	list, ok := find[*proto.VendorList](msgs)
+	if !ok || len(list.Entries) != 1 {
+		t.Fatalf("买走一件后应剩一件：%+v", list)
+	}
+	w.Do(func() {
+		se, be := w.players[sid], w.players[bid]
+		if se.stall == nil || se.stall.ent == nil || w.floors[se.floor][entID] != se.stall.ent || be.buying != se {
+			t.Error("只卖掉一部分时摊位应继续开着")
+		}
+	})
+	cls.take()
+	w.Vendor(bid, "buy", "", nil, []int{list.Entries[0].Index}, nil)
+	msgs = clb.take()
+	if _, ok := find[*proto.VendorClose](msgs); !ok {
+		t.Error("最后一件卖完后买家窗口应自动关闭")
+	}
+	w.Do(func() {
+		se, be := w.players[sid], w.players[bid]
+		if se.stall != nil || w.floors[se.floor][entID] != nil || be.buying != nil {
+			t.Error("卖完后应自动收摊、撤掉摊位实体")
+		}
+	})
+	if !strings.Contains(fmtMsgs(cls.take()), "卖完") {
+		t.Error("店家应收到卖完的讯息")
 	}
 }

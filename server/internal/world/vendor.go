@@ -127,6 +127,7 @@ func (w *World) vendorOpen(e *entity) {
 				return
 			}
 			if w.vendorSoldOut(s.owner) {
+				w.vendorSellOutClose(s.owner) // 卖完的摊位自动收掉，别留空摊
 				w.sysMsg(e, "店家东西卖完了", colorYellow)
 				return
 			}
@@ -255,6 +256,11 @@ func (w *World) stallOf(o *entity) *vendorStall {
 
 // vendorEnd 是 'E'：收摊；有人在看就通知他取消。
 func (w *World) vendorEnd(e *entity) {
+	w.vendorEndMsg(e, "店家取消交易")
+}
+
+// vendorEndMsg 收摊并给正在看摊的买家发指定讯息（默认是「店家取消交易」；卖完自动收摊时说明原因）。
+func (w *World) vendorEndMsg(e *entity, buyerMsg string) {
 	st := e.stall
 	if st == nil {
 		return
@@ -262,7 +268,7 @@ func (w *World) vendorEnd(e *entity) {
 	if b := st.who; b != nil {
 		st.who, b.buying = nil, nil
 		b.client.Send(&proto.VendorClose{})
-		w.sysMsg(b, "店家取消交易", colorYellow)
+		w.sysMsg(b, buyerMsg, colorYellow)
 		w.broadcastMark(b)
 	}
 	if ent := st.ent; ent != nil {
@@ -271,6 +277,24 @@ func (w *World) vendorEnd(e *entity) {
 	st.ent = nil
 	e.stall = nil
 	w.broadcastMark(e)
+}
+
+// vendorSellOutClose 东西卖完后自动关摊：撤掉地上的摊位实体并通知买家；离线摊主顺带存档、撤掉离线摊位记录。
+func (w *World) vendorSellOutClose(s *entity) {
+	const buyerMsg = "店家东西卖完了，摊位已收摊。"
+	if _, offline := w.vendorOffline[s.id]; offline && w.players[s.id] != s {
+		w.vendorEndMsg(s, buyerMsg)
+		delete(w.vendorOffline, s.id)
+		w.saveProgress(s) // 卖出的道具 / 宠物已经从实体上拿掉，存一次档
+		w.log.Info("离线摊位撤掉", "char", s.name)
+		return
+	}
+	w.vendorEndMsg(s, buyerMsg)
+	w.sysMsg(s, "东西都卖完了，已自动收摊。", colorYellow)
+	if s.aiActor != nil && s.aiActor.resident != nil {
+		w.recordAIProfile(s.aiActor, "收摊", "本次摆摊结束，继续原来的活动")
+		w.saveAIActor(s)
+	}
 }
 
 // vendorLeave 是 'N'：买方不买了（或离开）。
@@ -549,13 +573,9 @@ func (w *World) vendorBuy(b *entity, want []int) {
 		if !residentSale {
 			w.sendPointsToAccount(s.char.AccountID) // 卖家账号在线的角色积分余额刷新（离线摊主没有连线，跳过）
 		}
-		if w.players[s.id] != s {
-			if w.vendorSoldOut(s) { // 离线摊主的东西卖完了：撤掉地上的摊位实体（vendorOfflineRemove 里再存一次档）
-				w.vendorOfflineRemove(s)
-				return
-			}
-		} else if w.vendorSoldOut(s) {
-			w.sysMsg(s, "东西都卖完了。", colorYellow)
+		if w.vendorSoldOut(s) { // 东西卖完了：自动关摊（在线摊主撤实体并提示，离线摊主顺带存档）
+			w.vendorSellOutClose(s)
+			return
 		}
 	}
 	w.vendorSendList(b, s)
