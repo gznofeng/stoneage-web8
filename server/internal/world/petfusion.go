@@ -286,6 +286,7 @@ func (w *World) hatchEgg(e *entity, slot int) {
 	base := petfusion.HatchAlloc(egg.Alloc, egg.Egg.Nutrient)
 	s := petfusion.Stats(pet.Level, t.InitNum, t.LvUpPoint, petfusion.AddPoints(w.rnd, base))
 	pet.Alloc = base
+	pet.Rank = egg.Rank // SetNewEgg 的档次要带过来；petFromEnemy 默认取产物模板的档次
 	pet.Vital, pet.Str, pet.Tgh, pet.Dex = s[0], s[1], s[2], s[3]
 	pet.Born = &[4]int{s[0], s[1], s[2], s[3]}
 	pet.Skills = petfusion.FilterSkills(egg.Skills)
