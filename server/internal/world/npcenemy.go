@@ -22,6 +22,9 @@ import (
 //   onebattle:1       同一时间只能有一场（alreadymsg）；deniedmsg 是条件不合时说的话
 //   startmsg / endmsg 开打时、打赢后说的话；steal:0/1 开打时 / 打赢后收走 item 指定的道具；additem 打赢后给的道具
 //   dieact:0 打赢后消失 time 秒（预设 120）；dieact:1 打赢后传送（NEWNPCENEMY 的按 OVER 各段的 FREE 条件选 WARP）
+//   enemylev      非 gym 模式强制所有敌人成这个等级（刷楼按层递增强制等级；不能叫 gymlev，npcArgNum 是子串比对）
+//   statrate      非 gym 模式按百分比缩放敌人的 HP/攻/防/敏（默认 100 不缩；刷楼用 38 把怪物属性缩到 38%）
+//   towerclear:1  打赢后把参战者记成刷楼通关（可去 5F 奖励官处领奖）
 //
 // 打赢后 endmsg 与 additem 给打完时还在场的每个玩家（原版 NPC_NPCEnemy_Dying 跑 Side[0] 的 5 格），steal 只对发起者。旧式传送逐人解队，牙洞护送和漆黑队伍另见下文。
 // 没做的部分：NEWTIME/Time_Msg（NPC_NPCEnemyWatch 的时间，数据没用到）、
@@ -344,10 +347,12 @@ func (w *World) npcEnemyRevivalTime(n *entity) time.Duration {
 	return time.Duration(t) * time.Second
 }
 
-// npcEnemies 是 NPC_Util_getEnemy（mode 1）：enemyno 前 10 个依次出场（不存在的跳过），等级在敌人的等级范围内随机。
+// npcEnemies 是 NPC_Util_getEnemy（mode 1）：enemyno 前 10 个依次出场（不存在的跳过），等级在敌人的等级范围内随机；
+// 参数 enemylev 有写时全部强制成这个等级（刷楼按层递增）；statrate 按百分比缩放 HP/攻/防/敏（默认 100，刷楼 38）。
 // 大型敌人最多 5 只、只站前排：第 6 只以后的大型敌人和前五只里第一只普通敌人对调，前五只都是大型的就不出场。
 func (w *World) npcEnemies(arg string) []*battle.Fighter {
 	bd := w.game.Battle
+	forced := npcArgNum(arg, "enemylev") // 注意不能叫 gymlev：npcArgNum 是子串比对，会误进道场模式
 	var specs []battle.EnemySpec
 	big := 0
 	for i, s := range enemyNo(arg, 64) {
@@ -358,7 +363,11 @@ func (w *World) npcEnemies(arg string) []*battle.Fighter {
 		if e == nil || bd.Temps[e.TempNo] == nil {
 			continue
 		}
-		spec := battle.EnemySpec{Enemy: e, Temp: bd.Temps[e.TempNo], Level: e.LvMin + w.rnd.IntN(e.LvMax-e.LvMin+1)}
+		level := e.LvMin + w.rnd.IntN(e.LvMax-e.LvMin+1)
+		if forced > 0 {
+			level = forced
+		}
+		spec := battle.EnemySpec{Enemy: e, Temp: bd.Temps[e.TempNo], Level: level}
 		if spec.Temp.Size != 1 {
 			specs = append(specs, spec)
 			continue
@@ -385,9 +394,23 @@ func (w *World) npcEnemies(arg string) []*battle.Fighter {
 		big++
 	}
 	out := make([]*battle.Fighter, len(specs))
+	rate := npcArgNum(arg, "statrate")
+	if rate <= 0 {
+		rate = 100
+	}
 	for i, s := range specs {
 		s.DropRate = w.Rules.DropRate
 		out[i] = battle.NewEnemy(s, battle.EnemySlot(i), bd.Skills, w.rnd)
+		if rate != 100 { // 刷楼按 statrate% 缩放属性（等级/形象不变）
+			out[i].MaxHP = out[i].MaxHP * rate / 100
+			out[i].HP = out[i].HP * rate / 100
+			out[i].Atk = out[i].Atk * rate / 100
+			out[i].Def = out[i].Def * rate / 100
+			out[i].Quick = out[i].Quick * rate / 100
+		}
+		if forced > 0 {
+			continue // 强制等级的模式用敌人自己的形象与技能，不做道场的随机外形/武器
+		}
 		w.gymRandomize(out[i], s.Enemy.ID)
 	}
 	return out
