@@ -125,7 +125,7 @@ func checkMarefiaGrowthPair(t *testing.T, template, priorTransfers int) {
 				t.Fatalf("wrong mixed necklace: %+v", s)
 			}
 			if feed {
-				expected = [4]int{18, 23, 14, 24}
+				expected = [4]int{18, 23, 14, 25}
 				raw = [4]int{10359, 10334, 10458, 11526}
 			}
 		}
@@ -353,10 +353,9 @@ func TestMarefiaFullStones(t *testing.T) {
 			target.Alloc = [4]int{20, 22, 14, 23}
 			target.Trans = prior
 			target.Rank = 5
-			// npc_transmigration.c caps the sum at 150, while each numerator
-			// still uses 50. Ans = 79 + floor(1.5^5 * 1.3) = 88.
-			// 88 * [130,138,106,142] / 466, then rolls [-2,+2,-1,+2].
-			expected := [4]int{22, 28, 19, 28}
+			// 旧服参数：Ans = 79 + floor(1.5^5 * 2.6) = 98。
+			// 98 * [130,138,106,142] / 466 = [27,29,22,29]，再随机 [-2,+2,-1,+2]。
+			expected := [4]int{25, 31, 21, 31}
 			settleGrowthSpirit(t, w, cl, id, transNPC(t, w), target, prior, expected)
 			<-w.Leave(id, cl)
 			flushSaves(w)

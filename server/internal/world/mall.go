@@ -18,14 +18,14 @@ import (
 // 客户端两页的商品都从这里出（client/src/mallwnd.ts 的 COIN_GOODS / POINT_GOODS）。
 // Pet 非 0 时买的不是道具而是宠物（敌人编号），79 级满属性（mallPet 一节），一次一只。
 var mallGoods = map[int]mallItem{
-	12808: {Price: 0, Coin: true},                                   // 豪华船生鱼片（itemset6 ID=12808，原价 10）：石币 0
-	24151: {Price: 10, Coin: false},                                 // 福利lv5弓（30 天有效期，ExpDays=30）：积分 10
-	33226: {Price: 10, Coin: false},                                 // 福利lv5枪（30 天有效期，ExpDays=30）：积分 10
-	32800: {Price: 20, Coin: false},                                 // 职业熟练度饰品lv2（装备在装饰品位置：战斗结束职业技能熟练度×2）：积分 20
-	32801: {Price: 50, Coin: false},                                 // 职业熟练度饰品lv5（装备在装饰品位置：战斗结束职业技能熟练度×5）：积分 50
-	32810: {Price: 10, Coin: false},                                 // 年兽礼盒（随机一只年兽）：积分 10
-	2240:  {Price: 10, Coin: false},                                 // 宠技罐头（习得撕裂伤口1，Argument=615）：积分 10
-	33227: {Price: 20, Coin: false},                                 // 冰天雪地（白虎限定）技能罐头（Argument=312，仅白虎可用）：积分 20
+	12808: {Price: 0, Coin: true},   // 豪华船生鱼片（itemset6 ID=12808，原价 10）：石币 0
+	24151: {Price: 10, Coin: false}, // 福利lv5弓（30 天有效期，ExpDays=30）：积分 10
+	33226: {Price: 10, Coin: false}, // 福利lv5枪（30 天有效期，ExpDays=30）：积分 10
+	32800: {Price: 20, Coin: false}, // 职业熟练度饰品lv2（装备在装饰品位置：战斗结束职业技能熟练度×2）：积分 20
+	32801: {Price: 50, Coin: false}, // 职业熟练度饰品lv5（装备在装饰品位置：战斗结束职业技能熟练度×5）：积分 50
+	32810: {Price: 10, Coin: false}, // 年兽礼盒（随机一只年兽）：积分 10
+	2240:  {Price: 10, Coin: false}, // 宠技罐头（习得撕裂伤口1，Argument=615）：积分 10
+	33227: {Price: 20, Coin: false}, // 冰天雪地（白虎限定）技能罐头（Argument=312，仅白虎可用）：积分 20
 	// T 技能罐头（机暴限定，仅机暴可学）：积分 10/个
 	33229: {Price: 10, Coin: false},
 	33230: {Price: 10, Coin: false},
@@ -210,7 +210,7 @@ func (w *World) mallBuyPet(e *entity, g mallItem) {
 // 体腕耐敏均匀 37/37/38/38——四色极品项链每条 +2，平均喂的转生配比最常用），档次最高档 5，等级 79
 // （转生 petTransmigrate 要的等级）。最终数值固定（不逐级随机成长）：血 1400 / 攻 250 / 防 250 / 敏 189——
 // 内部值按 battle.Derive 反推（Vital 20264 / Str·Tgh 20026 / Dex 18900），每次卖出的都一样。
-// 转生公式 petTransAns 的五次方项：150/100=1.5 → 1.5⁵×1.3≈9.87，贡献 +9（成长 118 的只 +2）。
+// 转生公式 petTransAns 的五次方项：150/100=1.5 → 1.5⁵×2.6≈19.74，贡献 +19（成长 118 的只 +5）。
 // 79 级最终数值 2026-12-17 调为 血 1405 / 攻 256 / 防 256 / 敏 199。
 func (w *World) mallPet(enemyID, lv int) *Pet {
 	en := w.game.Battle.Enemies[enemyID]

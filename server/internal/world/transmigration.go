@@ -672,9 +672,9 @@ func (w *World) petTransmigrate(p *entity, slot int, seg string) string {
 	return transMsg(seg, "main1msg")
 }
 
-// petTransAns 是 NPC_PetTransManGetAns（_PET_2TRANS）：新的成长总和 = (玛蕾菲雅的成长/100)^5 × 1.3（不到 1 当 0）+ 宠物的成长
-// + (宠物等级（最多 130，_ATTESTAION_ID 1）− 100) / Fx，Fx = int((5 − 档次) × 1.2) + 5；一转最多 150、二转最多 200
-// （_PET_TRANS_ABILITY 的 PETTRANSABILITY1 / 2 的预设值；那台服务端的 setup.cf 把一转调成 155，没照抄）。
+// petTransAns 是 NPC_PetTransManGetAns（_PET_2TRANS）：新的成长总和 = (玛蕾菲雅的成长/100)^5 × 2.6（不到 1 当 0）+ 宠物的成长
+// + (宠物等级（最多 130，_ATTESTAION_ID 1）− 100) / Fx，Fx = int((5 − 档次) × 1.2) + 5。
+// 与旧服（8800 / 7.0 H5）一致：系数用 2.6（原版 1.3），一转 / 二转上限都放开到 999（原版 150 / 200）。
 func petTransAns(total1, total2, lv, rank, tran int) int {
 	lv = min(lv, 130)
 	t := float64(total1) / 100
@@ -682,14 +682,11 @@ func petTransAns(total1, total2, lv, rank, tran int) int {
 	if t < 1 {
 		t = 0
 	} else {
-		t *= 1.3
+		t *= 2.6
 	}
 	fx := int(float64(5-rank)*1.2) + 5
 	ans := int(t) + total2 + (lv-100)/fx
-	if tran == 0 {
-		return min(ans, 150)
-	}
-	return min(ans, 200)
+	return min(ans, 999)
 }
 
 // petReborn 是 GetNewPet：成长率各加 −2..+2 当作新的 ALLOCPOINT，按总和定档次，再随机加 10 点，

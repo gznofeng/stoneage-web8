@@ -579,3 +579,16 @@ func TestTransmigrationSixthShards(t *testing.T) {
 		}
 	})
 }
+
+// 旧服/7.0 参数：转生系数 2.6、上限 999（原版 1.3 / 150 / 200）。
+func TestPetTransAnsOldServerFormula(t *testing.T) {
+	if got := petTransAns(150, 79, 100, 5, 0); got != 98 {
+		t.Errorf("满石 MM 一转：%d，预期 98", got)
+	}
+	if got := petTransAns(150, 150, 130, 0, 1); got != 171 {
+		t.Errorf("满石 MM 二转：%d，预期 171", got)
+	}
+	if got := petTransAns(118, 100, 100, 5, 0); got != 105 { // 1.18^5*2.6≈5.95 → +5
+		t.Errorf("成长 118 的 MM：%d，预期 105", got)
+	}
+}
