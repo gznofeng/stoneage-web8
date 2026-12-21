@@ -248,6 +248,7 @@ export function smartChoose(s: AiSettings, c: SmartContext): AiCommand & { key: 
 
   // 固定的行动（设定的第一回合 / 之后每回合）：没有紧急的事时照做
   const bestEnemy = () => { const p = plans.filter((p) => p.kind === "attack").sort((a, b) => b.value - a.value)[0]; return p ? p.target : enemies[0]?.slot ?? -1; };
+  const deadEnemy = () => [...c.fighters.values()].filter((f) => f.slot >= 10 && f.hp <= 0 && !f.gone && !f.hidden).sort((a, b) => a.slot - b.slot)[0]?.slot ?? -1;
   const act = c.first ? s.first : s.then;
   let onlyAttack = false;
   if (!done && act.kind !== "auto") {
@@ -262,7 +263,7 @@ export function smartChoose(s: AiSettings, c: SmartContext): AiCommand & { key: 
     else if (act.kind === "profession") {
       const sk = (c.professions ?? []).find((x) => x.name === act.name);
       const pf = f(pet);
-      const t = sk ? professionTargetSlot(sk, act.target, me, pet, !!pf && pf.hp > 0, side, otherSide, bestEnemy) : -1;
+      const t = sk ? professionTargetSlot(sk, act.target, me, pet, !!pf && pf.hp > 0, side, otherSide, bestEnemy, deadEnemy) : -1;
       if (sk && (sk.mp ?? 0) <= meF.mp && t >= 0) send("profession", t, sk.slot ?? 0, `职业技能：${sk.name}`, `me:profession:${sk.name}`);
       else out.chat.push(`无法使用 ${act.name}（尚未学会、气力不足或目标无效），改用智能判断`);
     }
@@ -347,10 +348,11 @@ function magicTargetSlot(type: number, want: AiTarget, me: number, pet: number, 
 }
 
 // 职业技能的对象：自身技能固定自己；12 是“战场上的宠物”，其余沿用咒术的目标模式
-function professionTargetSlot(sk: { selfTarget?: boolean; targetMode?: number }, want: AiTarget, me: number, pet: number, petAlive: boolean, side: number, otherSide: number, enemy: () => number): number {
+function professionTargetSlot(sk: { selfTarget?: boolean; targetMode?: number }, want: AiTarget, me: number, pet: number, petAlive: boolean, side: number, otherSide: number, enemy: () => number, deadEnemy: () => number): number {
   if (sk.selfTarget) return me;
   const mode = sk.targetMode ?? 9;
   if (mode === 12) return petAlive ? pet : -1;
+  if (mode === 13) return deadEnemy(); // 尸体掠夺：敌方尸体
   return magicTargetSlot(mode, want, me, pet, petAlive, side, otherSide, enemy);
 }
 

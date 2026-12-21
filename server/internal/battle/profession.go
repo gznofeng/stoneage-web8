@@ -8,6 +8,7 @@ import (
 
 // ProfessionTargetBattlePet occupies a target mode beyond the native spirit modes.
 const ProfessionTargetBattlePet = data.MagicTargetAllRows + 1
+const ProfessionTargetDeadEnemy = ProfessionTargetBattlePet + 1 // 职业技能「尸体掠夺」：敌方尸体
 
 type ProfessionSkillUse struct {
 	MP, Rank   int
@@ -63,6 +64,18 @@ func ProfessionUse(skill data.ProfessionSkill, proficiency int) (ProfessionSkill
 		use.Rank = ProfessionMagicRank(proficiency)
 		use.MP = [...]int{0, 30, 30, 35, 35, 40, 40, 45, 45, 50, 50}[use.Rank]
 		use.TargetMode = data.MagicTargetAllOtherSide
+	case 2:
+		use.Rank = ProfessionMagicRank(proficiency)
+		use.MP = [...]int{0, 10, 10, 15, 15, 20, 20, 25, 25, 30, 30}[use.Rank]
+		use.TargetMode = data.MagicTargetAllOtherSide
+	case 5:
+		use.Rank = ProfessionMagicRank(proficiency)
+		use.MP = [...]int{0, 10, 10, 15, 15, 20, 20, 25, 25, 30, 30}[use.Rank]
+		use.TargetMode = data.MagicTargetOther
+	case 49:
+		use.Rank = ProfessionMagicRank(proficiency)
+		use.MP = [...]int{0, 10, 10, 15, 15, 20, 20, 25, 25, 30, 30}[use.Rank]
+		use.TargetMode = ProfessionTargetDeadEnemy
 	case 3:
 		use.Rank = ProfessionMagicRank(proficiency)
 		use.MP = [...]int{0, 50, 50, 50, 50, 100, 100, 100, 100, 150, 150}[use.Rank]
@@ -155,6 +168,8 @@ func (b *Battle) ValidProfessionTarget(f *Fighter, target int, use ProfessionSki
 	switch use.TargetMode {
 	case ProfessionTargetBattlePet:
 		return target >= 0 && target < Slots && b.F[target].Alive() && b.F[target].Pet && !b.F[target].hidden
+	case ProfessionTargetDeadEnemy:
+		return target >= SideOffset && target < Slots && b.F[target] != nil && b.F[target].HP <= 0 && !b.F[target].hidden
 	case data.MagicTargetAllMySide:
 		return target == 20+f.Side() && len(b.magicTargets(target, false)) != 0
 	case data.MagicTargetOther:
@@ -244,6 +259,12 @@ func (b *Battle) useProfessionSkill(f *Fighter, c Command, ev *[]Event) {
 		b.useProfessionConvolute(f, c, ev)
 		return
 	}
+	if skill.ID == 2 {
+		if b.ValidProfessionTarget(f, c.Target, ProfessionSkillUse{TargetMode: data.MagicTargetAllOtherSide}) {
+			b.useProfessionSign(f, c, ev)
+		}
+		return
+	}
 	if skill.ID == 52 && c.Target >= Slots {
 		c.Target = 0
 	}
@@ -251,6 +272,10 @@ func (b *Battle) useProfessionSkill(f *Fighter, c Command, ev *[]Event) {
 		return
 	}
 	target := b.F[c.Target]
+	if skill.ID == 49 {
+		b.useProfessionPlunder(f, target, c, ev)
+		return
+	}
 	if skill.ID == 11 {
 		if target == f {
 			b.useProfessionAttackMagic(f, target, c, ev)
@@ -277,6 +302,10 @@ func (b *Battle) useProfessionSkill(f *Fighter, c Command, ev *[]Event) {
 		return
 	}
 	if !target.Alive() || target.hidden {
+		return
+	}
+	if skill.ID == 5 {
+		b.useProfessionPossess(f, target, c, ev)
 		return
 	}
 	if professionWardSkill(skill.ID) {
