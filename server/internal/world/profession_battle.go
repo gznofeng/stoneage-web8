@@ -176,17 +176,26 @@ func (w *World) prepareProfessionCommand(e *entity, slot, target int) battle.Com
 }
 
 // professionSkillBonus 是职业技能熟练度增长倍率：装饰品位置（饰品1/饰品2）装备了
-// AttachFunc=ITEM_ProfSkillX2 的职业熟练度饰品（道具 32800）时为 2 倍，否则 1 倍。
+// AttachFunc=ITEM_ProfSkillX2 的职业熟练度饰品 lv2（32800）时为 2 倍，
+// AttachFunc=ITEM_ProfSkillX5 的职业熟练度饰品 lv5（32801）时为 5 倍，否则 1 倍。
 func (w *World) professionSkillBonus(e *entity) int {
 	if e == nil || e.inv == nil {
 		return 1
 	}
+	bonus := 1
 	for _, slot := range []int{data.SlotDeco1, data.SlotDeco2} {
-		if def := w.itemDef(e.inv[slot]); def != nil && def.AttachFunc == "ITEM_ProfSkillX2" {
-			return 2
+		def := w.itemDef(e.inv[slot])
+		if def == nil {
+			continue
+		}
+		switch def.AttachFunc {
+		case "ITEM_ProfSkillX5":
+			bonus = max(bonus, 5)
+		case "ITEM_ProfSkillX2":
+			bonus = max(bonus, 2)
 		}
 	}
-	return 1
+	return bonus
 }
 
 func (w *World) growProfessionSkill(e *entity, learned []learnedProfessionSkill, slot int, skill data.ProfessionSkill) {
@@ -201,8 +210,10 @@ func (w *World) growProfessionSkill(e *entity, learned []learnedProfessionSkill,
 	}
 	old := record.Proficiency
 	gain := 1
-	if e.fight != nil && w.professionSkillBonus(e) > 1 { // 职业熟练度饰品lv2：战斗中的职业技能熟练度增长 ×2
-		gain = 2
+	if e.fight != nil { // 职业熟练度饰品：战斗中的职业技能熟练度增长 ×2/×5
+		if bonus := w.professionSkillBonus(e); bonus > 1 {
+			gain = bonus
+		}
 	}
 	if old+gain > 10000 {
 		gain = 10000 - old
