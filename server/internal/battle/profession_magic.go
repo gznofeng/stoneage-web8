@@ -56,6 +56,9 @@ func (b *Battle) castProfessionAttackMagic(f *Fighter, targets []int, c Command,
 		} else if rank >= 5 {
 			effect = 101687
 		}
+	case 4:
+		element, training = ProfessionIce, PracticeProfessionIce
+		power = [...]int{0, 150, 150, 170, 170, 190, 190, 220, 240, 270, 300}[rank]
 	case 3:
 		element = -1
 		power = [...]int{0, 200, 200, 250, 250, 300, 300, 350, 400, 450, 550}[rank]

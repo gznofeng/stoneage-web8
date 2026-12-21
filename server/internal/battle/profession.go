@@ -59,6 +59,10 @@ func ProfessionUse(skill data.ProfessionSkill, proficiency int) (ProfessionSkill
 	case 1:
 		use.Rank = ProfessionMagicRank(proficiency)
 		use.MP = [...]int{0, 10, 10, 15, 15, 20, 20, 30, 30, 30, 35}[use.Rank]
+	case 4:
+		use.Rank = ProfessionMagicRank(proficiency)
+		use.MP = [...]int{0, 30, 30, 35, 35, 40, 40, 45, 45, 50, 50}[use.Rank]
+		use.TargetMode = data.MagicTargetAllOtherSide
 	case 3:
 		use.Rank = ProfessionMagicRank(proficiency)
 		use.MP = [...]int{0, 50, 50, 50, 50, 100, 100, 100, 100, 150, 150}[use.Rank]
@@ -226,7 +230,7 @@ func (b *Battle) useProfessionSkill(f *Fighter, c Command, ev *[]Event) {
 		f.showProfessionCharge(ev)
 		return
 	}
-	if skill.ID >= 7 && skill.ID <= 9 {
+	if skill.ID == 4 || skill.ID >= 7 && skill.ID <= 9 {
 		mode := data.MagicTargetAllOtherSide
 		if skill.ID == 9 {
 			mode = data.MagicTargetOneRow
