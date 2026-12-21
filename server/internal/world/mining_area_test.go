@@ -26,7 +26,7 @@ func TestMiningAreaFixedEncounter(t *testing.T) {
 		if s.Level != wantLevel {
 			t.Errorf("矿区怪等级 %s 应 %d，实际 %d", s.Enemy.Name, wantLevel, s.Level)
 		}
-		if s.FixDropItem != 20235 || s.FixDropProb != 40 || s.StatScale != 0.6 {
+		if s.FixDropItem != 20235 || s.FixDropProb != 20 || s.StatScale != 0.6 {
 			t.Errorf("矿区固定掉落/缩放不对：%+v", s)
 		}
 		f := battle.NewEnemy(s, battle.EnemySlot(0), g.Battle.Skills, w.rnd)
@@ -41,8 +41,7 @@ func TestMiningAreaFixedEncounter(t *testing.T) {
 	}
 }
 
-
-// 矿区每只怪固定掉落池只有铜矿（20235），单只 4%；5 只一场理论约 18.5%，确认确实会掉。
+// 矿区每只怪固定掉落池只有铜矿（20235），单只 2%；5 只一场理论约 9.6%，确认确实会掉。
 func TestMiningAreaDropsCopperOre(t *testing.T) {
 	w, _, g := setup(t)
 	a := g.Battle.AreaAt(10601, 28, 49)
@@ -66,9 +65,9 @@ func TestMiningAreaDropsCopperOre(t *testing.T) {
 	if drops == 0 {
 		t.Fatal("矿区 5000 场模拟一次铜矿都没掉")
 	}
-	// 期望 5000 场 × 5 只 × 4% = 1000 个铜矿，放宽到 900~1100 防随机波动
-	if drops < 900 || drops > 1100 {
-		t.Errorf("矿区铜矿掉落量异常：%d（期望约 1000 / 5000 场）", drops)
+	// 期望 5000 场 × 5 只 × 2% = 500 个铜矿，放宽到 420~580 防随机波动
+	if drops < 420 || drops > 580 {
+		t.Errorf("矿区铜矿掉落量异常：%d（期望约 500 / 5000 场）", drops)
 	}
 	t.Logf("矿区 %d 场模拟掉落铜矿 %d 个（单场约 %.2f%%）", runs, drops, float64(drops)/runs*100)
 }

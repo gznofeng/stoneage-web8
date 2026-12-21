@@ -90,18 +90,18 @@ type ItemDef struct {
 	NeglectGuard  int              // ITEM_NEGLECTGUARD
 	Attrib        int              // 1..4 地水火风
 	AttribValue   int
-	MagicID       int       // 装备着就能用的咒术（magic.txt 编号，-1 没有）
-	MagicMP       int       // 用这个咒术要的 MP（magicusemp）
+	MagicID       int // 装备着就能用的咒术（magic.txt 编号，-1 没有）
+	MagicMP       int // 用这个咒术要的 MP（magicusemp）
 	// MagicID2 / MagicMP2 是私服扩展的第二套咒术：itemset6 栏 107 / 108（原版没有这两栏；
 	// 栏 62 在 8.0 是 HitBonus，不能再用）。MagicID2 -1 没有；MagicMP2 照原样用（0 就是 0 气）。
-	MagicID2      int
-	MagicMP2      int
-	Resist        [6][2]int // 毒、麻、眠、石、醉、乱抗性
-	VanishDrop    bool
-	BlocksWalk    bool // ITEM_ISOVERED explicitly set to false
-	UseAction     *int // ITEM_USEACTION; nil means there is no map action
-	Uses          int  // damagebreak：有次数的道具（ITEM_useWarpForNum）能用几次
-	DurInit       int  // damagecrushe：产生时的耐久（Durability 是最大耐久 maxdamagecrushe）
+	MagicID2   int
+	MagicMP2   int
+	Resist     [6][2]int // 毒、麻、眠、石、醉、乱抗性
+	VanishDrop bool
+	BlocksWalk bool // ITEM_ISOVERED explicitly set to false
+	UseAction  *int // ITEM_USEACTION; nil means there is no map action
+	Uses       int  // damagebreak：有次数的道具（ITEM_useWarpForNum）能用几次
+	DurInit    int  // damagecrushe：产生时的耐久（Durability 是最大耐久 maxdamagecrushe）
 	// 装备条件（_ITEMSET4_TXT 的 nestr / nedex / netra / neprof）：腕力、敏捷（原版内部值，点数 × 100）、转生次数、职业（_CHAR_PROFESSION）
 	NeedStr, NeedDex, NeedTrans, NeedProfession int
 	// 不能寄放（npc_poolitemshop.c：登出消失、丢弃消失、不能宠物邮寄的都不收）
@@ -134,7 +134,26 @@ func LoadItems(dataDir string) (map[int]*ItemDef, error) {
 		return nil, err
 	}
 	repairPetGifts(items)
+	normalizeStacking(items)
 	return items, nil
+}
+
+// IsEquipmentType 判断道具类别是不是装备（人物武器/防具/饰品 + 宠物装备 29..37）。
+func IsEquipmentType(t int) bool {
+	if t >= 29 && t <= 37 {
+		return true // 宠物装备（合成头套/翅膀/牙套/胸甲/背甲/爪套/脚防具/鳍护套）
+	}
+	return EquipSlot(t) >= 0
+}
+
+// normalizeStacking：除装备外所有道具都允许堆叠（上限由世界的 inventoryPileLimit=99 控制）。
+func normalizeStacking(items map[int]*ItemDef) {
+	for _, d := range items {
+		if d == nil {
+			continue
+		}
+		d.CanPile = !IsEquipmentType(d.Type)
+	}
 }
 
 // Match the shipped rows, not just their IDs. Leave other packs and the raw

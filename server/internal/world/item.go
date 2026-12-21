@@ -630,20 +630,8 @@ func (w *World) unequipProfession(e *entity) {
 // inventoryPileLimit is CHAR_getMyMaxPilenum. The equipment bonus is summed
 // before the retained common profession skill is applied.
 func (w *World) inventoryPileLimit(e *entity) int {
-	trans := e.char.Trans
-	limit := 3 + trans + 2*(trans/5) + w.stats(e).AttachPile
-	for _, skill := range learnedProfessionSkills(e) {
-		if skill.ID == 65 {
-			switch e.char.Profession {
-			case professionFighter, professionWizard:
-				limit += 2
-			case professionHunter:
-				limit += 6
-			}
-			break
-		}
-	}
-	return max(0, limit)
+	// 私服规则：所有非装备道具统一可叠加上限 99（装备不可堆叠在 data.normalizeStacking 里）。
+	return 99
 }
 
 // mergePile moves as many units as fit between matching stackable bag items.
