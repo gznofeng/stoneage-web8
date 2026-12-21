@@ -6,7 +6,7 @@ import (
 )
 
 func TestProfessionTreeDetailedDescription(t *testing.T) {
-	w, db, _ := setup(t)
+	w, db, _ := setupWithGame(t, professionTreeTestGame(t, testWorldGame(t)))
 	c, _ := petOwner(t, w, db, "detail student", 80, 60)
 	p := w.players[int(c.ID)]
 	w.Do(func() {
