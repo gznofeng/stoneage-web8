@@ -295,7 +295,7 @@ function injectStyle() {
 .sa-prof-done { color: #a0f43a; font-size: 12px; }
 .sa-prof-learn { margin-left: auto; background: #684524; color: #fff0cd; border: 1px solid #97734d; border-radius: 4px; cursor: pointer; padding: 1px 8px; font: inherit; }
 .sa-prof-learn:disabled { opacity: .55; cursor: default; }
-.sa-prof-desc { color: #d1bc91; font-size: 12px; margin-top: 2px; }
+.sa-prof-desc { color: #d1bc91; font-size: 12px; margin-top: 2px; white-space: pre-line; }
 .sa-prof-pre { color: #9fd0ff; font-size: 12px; margin-top: 1px; }
 .sa-prof-reason { color: #ff9e7a; font-size: 12px; }
 .sa-prof-loading { color: #d1bc91; padding: 16px 0; }

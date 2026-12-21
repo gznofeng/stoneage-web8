@@ -240,15 +240,20 @@ func (w *World) professionTreeResponse(e *entity, message string) *proto.Profess
 			Tier:   w.professionSkillTier(s.ID, c.Profession, memo, map[int]bool{}),
 			Prereq: w.professionPrerequisiteText(s),
 		}
-		if rec, ok := byID[s.ID]; ok {
+		var rec learnedProfessionSkill
+		hasRecord := false
+		if r, ok := byID[s.ID]; ok {
+			rec = r
+			hasRecord = true
 			row.Learned = true
-			row.Proficiency = rec.Proficiency
-			row.Level = professionSkillLevel(rec.Proficiency)
+			row.Proficiency = r.Proficiency
+			row.Level = professionSkillLevel(r.Proficiency)
 		} else if reason := w.professionTreeLearnReason(e, s, learned); reason != "" {
 			row.Reason = reason
 		} else {
 			row.CanLearn = true
 		}
+		row.Desc = w.professionSkillDetail(s, rec, hasRecord)
 		skills = append(skills, row)
 	}
 	sort.Slice(skills, func(i, j int) bool {
