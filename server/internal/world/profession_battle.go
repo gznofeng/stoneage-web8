@@ -205,7 +205,8 @@ func (w *World) growProfessionSkill(e *entity, learned []learnedProfessionSkill,
 	}
 	roll := w.rnd.IntN(10001)
 	fix := w.rnd.IntN(max(0, skill.Growth)*100 + 1)
-	if roll <= record.Proficiency+fix {
+	// Growth 越大越容易涨：fix 从当前熟练度里扣，而不是加到失败阈值上。
+	if roll <= record.Proficiency-fix {
 		return
 	}
 	old := record.Proficiency
