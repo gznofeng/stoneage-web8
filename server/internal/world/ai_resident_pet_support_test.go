@@ -132,6 +132,7 @@ func TestResidentOpensNativeBoxAndLearnsHealingSkill(t *testing.T) {
 			t.Error("opening the gift box did not award a pet")
 			return
 		}
+		whale.TempNo = 304 // 机暴模板：T水灵滋润等 T 技能仅机暴可学
 		e.inv[bag] = w.newItem(manual)
 		p.resident.nextPetResourceCheck = time.Time{}
 		whale.VariableAI = 10000

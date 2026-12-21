@@ -67,6 +67,9 @@ func (w *World) cannedSkill(def *data.ItemDef) *data.Skill {
 
 const whiteTigerCannedSkillItem = 33227 // 冰天雪地（白虎限定）技能罐头
 
+// T 技能（机暴限定）：petskill2 中全部以 T 开头的技能（T水灵滋润 有 699/712 两个同效果编号）。
+var mechaOnlySkillIDs = map[int]bool{12: true, 13: true, 41: true, 52: true, 151: true, 152: true, 699: true, 712: true, 789: true}
+
 // petIsWhiteTiger 按宠物模板名判断白虎系（佩露夏 / 邪兽白虎等）。
 func (w *World) petIsWhiteTiger(pet *Pet) bool {
 	if pet == nil || w.game == nil || w.game.Battle == nil {
@@ -76,7 +79,16 @@ func (w *World) petIsWhiteTiger(pet *Pet) bool {
 	return t != nil && (strings.Contains(t.Name, "佩露夏") || strings.Contains(t.Name, "白虎"))
 }
 
-// cannedSkillPetAllowed 限制特定技能罐头只能给指定宠物：33227 仅白虎可用；其他罐头不限。
+// petIsMechaTyranno 按宠物模板名判断机暴系：帖拉所伊朵（含 304/698/967）、黄金机暴、Q版机暴。
+func (w *World) petIsMechaTyranno(pet *Pet) bool {
+	if pet == nil || w.game == nil || w.game.Battle == nil {
+		return false
+	}
+	t := w.game.Battle.Temps[pet.TempNo]
+	return t != nil && (strings.Contains(t.Name, "帖拉所伊朵") || strings.Contains(t.Name, "机暴"))
+}
+
+// cannedSkillPetAllowed 限制特定技能罐头只能给指定宠物：33227 仅白虎；所有 T 技能仅机暴。
 func (w *World) cannedSkillPetAllowed(def *data.ItemDef, pet *Pet) bool {
 	if def == nil || pet == nil {
 		return false
@@ -84,9 +96,24 @@ func (w *World) cannedSkillPetAllowed(def *data.ItemDef, pet *Pet) bool {
 	if def.ID == whiteTigerCannedSkillItem {
 		return w.petIsWhiteTiger(pet)
 	}
+	if sk := w.cannedSkill(def); sk != nil && mechaOnlySkillIDs[sk.ID] {
+		return w.petIsMechaTyranno(pet)
+	}
 	return true
 }
 
+// cannedSkillPetLabel 是拒绝提示里的宠物名：白虎罐头 / T 技能罐头 / 其他。
+func (w *World) cannedSkillPetLabel(def *data.ItemDef) string {
+	if def != nil && def.ID == whiteTigerCannedSkillItem {
+		return "白虎"
+	}
+	if def != nil {
+		if sk := w.cannedSkill(def); sk != nil && mechaOnlySkillIDs[sk.ID] {
+			return "机暴"
+		}
+	}
+	return "指定宠物"
+}
 // argNum 是 sscanf(strstr(arg, key) + 一个字, "%d")：key 后面的整数（前面的空白可以跳过），找不到 key 或没有数字时 def。
 func argNum(arg, key string, def int) int {
 	i := strings.Index(arg, key)
@@ -241,7 +268,7 @@ func (w *World) applyFieldItem(e *entity, slot, target int, manual bool) {
 			return
 		}
 		if !w.cannedSkillPetAllowed(def, pet) {
-			w.sysMsg(e, "只有白虎才能使用和学习"+def.Name+"。", colorYellow)
+			w.sysMsg(e, fmt.Sprintf("只有%s才能使用和学习%s。", w.cannedSkillPetLabel(def), def.Name), colorYellow)
 			return
 		}
 		if w.cannedSkill(def) == nil {
@@ -603,7 +630,7 @@ func (w *World) itemWindowReply(e *entity, win *npcWindow, button int, data_ str
 	}
 	def := w.game.Items[it.ID]
 	if def != nil && !w.cannedSkillPetAllowed(def, pet) {
-		w.sysMsg(e, "只有白虎才能使用和学习"+def.Name+"。", colorYellow)
+		w.sysMsg(e, fmt.Sprintf("只有%s才能使用和学习%s。", w.cannedSkillPetLabel(def), def.Name), colorYellow)
 		return
 	}
 	sk := w.cannedSkill(def)

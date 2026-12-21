@@ -48,18 +48,10 @@ func (w *World) residentManualFitsPet(def *data.ItemDef, pet *Pet) bool {
 	if def == nil || pet == nil {
 		return false
 	}
-	if def.ID == whiteTigerCannedSkillItem { // 冰天雪地（白虎限定）：仅白虎可用
-		return w.petIsWhiteTiger(pet)
+	if def.UseFunc == "ITEM_useSkillCanned" { // 白虎限定 / T 技能机暴限定，统一用同一套判断
+		return w.cannedSkillPetAllowed(def, pet)
 	}
-	if def.ID != 26043 { // T水罐头，说明标注为虎鲸专属
-		return true
-	}
-	for _, enemy := range w.petBoxEnemies(w.game.Items[25833]) { // 虎鲸宠物盒子
-		if pet.TempNo == enemy.TempNo {
-			return true
-		}
-	}
-	return false
+	return true
 }
 
 func (w *World) residentHealingStudent(e *entity, power int, manual *data.ItemDef, eligible func(*Pet) bool) (petSlot, skillSlot int) {

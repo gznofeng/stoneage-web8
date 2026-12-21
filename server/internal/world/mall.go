@@ -26,6 +26,15 @@ var mallGoods = map[int]mallItem{
 	32810: {Price: 10, Coin: false},                                 // 年兽礼盒（随机一只年兽）：积分 10
 	2240:  {Price: 10, Coin: false},                                 // 宠技罐头（习得撕裂伤口1，Argument=615）：积分 10
 	33227: {Price: 20, Coin: false},                                 // 冰天雪地（白虎限定）技能罐头（Argument=312，仅白虎可用）：积分 20
+	// T 技能罐头（机暴限定，仅机暴可学）：积分 10/个
+	33229: {Price: 10, Coin: false},
+	33230: {Price: 10, Coin: false},
+	33231: {Price: 10, Coin: false},
+	33232: {Price: 10, Coin: false},
+	33233: {Price: 10, Coin: false},
+	33234: {Price: 10, Coin: false},
+	33235: {Price: 10, Coin: false},
+	33236: {Price: 10, Coin: false},
 	2547:  {Price: 5, Coin: false, Pet: 2547, Name: "79级玛蕾菲雅（满成长）"}, // 宠物转生用：积分 5
 	// 高成长宠物系列（H5 扩展，2026-12-16）：79 级满属性发货（mallPet），成长标签是本体体感档位
 	33024: {Price: 1, Coin: false, Pet: 33024, Lv: 1, Name: "零氪核凸怪（5.5成长）"},
