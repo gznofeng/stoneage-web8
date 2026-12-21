@@ -201,7 +201,7 @@ func Growth(main Parent, subs []Parent) [4]int {
 	return work
 }
 
-// eggRanks 是 SetNewEgg 的 ranktbl：成长总和 ≥ num 就是第几档。
+// eggRanks 是 SetNewEgg 的 ranktbl：成长总和越高，档次越高（5 档是 petLevelUp 的最高倍率档）。
 var eggRanks = [...]int{130, 100, 95, 85, 80, 0}
 
 // Egg 是新蛋的数值。
@@ -220,10 +220,10 @@ func NewEgg(r Rand, plan Plan) Egg {
 		egg.Alloc[i] = max(0, min(255, w+randRange(r, 0, 4)-2))
 		sum += egg.Alloc[i]
 	}
-	egg.Rank = len(eggRanks) - 1
+	egg.Rank = 0
 	for i, n := range eggRanks {
 		if sum >= n {
-			egg.Rank = i
+			egg.Rank = len(eggRanks) - 1 - i
 			break
 		}
 	}

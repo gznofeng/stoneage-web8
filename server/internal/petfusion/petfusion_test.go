@@ -211,7 +211,7 @@ func TestNewEggIsSeeded(t *testing.T) {
 	if want := [7]int{1, 2, -1, -1, 659, -1, -1}; egg.Skills != want {
 		t.Fatalf("egg skills = %v, want %v", egg.Skills, want)
 	}
-	if sum := egg.Alloc[0] + egg.Alloc[1] + egg.Alloc[2] + egg.Alloc[3]; sum >= 100 && egg.Rank != 1 || sum < 100 && sum >= 95 && egg.Rank != 2 {
+	if sum := egg.Alloc[0] + egg.Alloc[1] + egg.Alloc[2] + egg.Alloc[3]; sum >= 130 && egg.Rank != 5 || sum >= 100 && sum < 130 && egg.Rank != 4 || sum >= 95 && sum < 100 && egg.Rank != 3 {
 		t.Fatalf("rank %d for total %d", egg.Rank, sum)
 	}
 	if got := NewEgg(&seq{vals: []int{0}}, Plan{Main: main, Subs: []Parent{sub}}).Alloc; got != [4]int{} {
@@ -220,7 +220,7 @@ func TestNewEggIsSeeded(t *testing.T) {
 }
 
 func TestEggRanks(t *testing.T) {
-	for total, want := range map[int]int{140: 0, 130: 0, 129: 1, 100: 1, 99: 2, 95: 2, 90: 3, 85: 3, 84: 4, 80: 4, 79: 5, 0: 5} {
+	for total, want := range map[int]int{140: 5, 130: 5, 129: 4, 100: 4, 99: 3, 95: 3, 90: 2, 85: 2, 84: 1, 80: 1, 79: 0, 0: 0} {
 		q := total / 4
 		work := [4]int{q, q, q, total - 3*q}
 		egg := NewEgg(&seq{vals: []int{2}}, Plan{Work: work, Subs: []Parent{{}}})
