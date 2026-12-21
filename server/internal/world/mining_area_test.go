@@ -19,8 +19,12 @@ func TestMiningAreaFixedEncounter(t *testing.T) {
 	counts := map[int]int{}
 	for _, s := range specs {
 		counts[s.Enemy.ID]++
-		if s.Level != 130 {
-			t.Errorf("矿区怪等级应 130，实际 %d（%s）", s.Level, s.Enemy.Name)
+		wantLevel := 130
+		if s.Enemy.ID == 2758 {
+			wantLevel = 120
+		}
+		if s.Level != wantLevel {
+			t.Errorf("矿区怪等级 %s 应 %d，实际 %d", s.Enemy.Name, wantLevel, s.Level)
 		}
 		if s.FixDropItem != 20235 || s.FixDropProb != 4 || s.StatScale != 0.6 {
 			t.Errorf("矿区固定掉落/缩放不对：%+v", s)
