@@ -9,14 +9,14 @@ import (
 	"sa/server/internal/proto"
 )
 
-// 所有 T 技能罐头（机暴限定）在积分商城 10 积分；T 技能只能机暴学，其他宠物拒绝且不消耗。
+// 所有 T 技能罐头（即机暴、机械人龙可用）在积分商城 10 积分；T 技能只能机暴 / 机械人龙学，其他宠物拒绝且不消耗。
 func TestMechaOnlyTCannedSkills(t *testing.T) {
 	w, db, g := setup(t)
 	newCans := []int{33229, 33230, 33231, 33232, 33233, 33234, 33235, 33236}
 	skillIDs := []int{12, 13, 41, 52, 151, 152, 712, 789}
 	for i, id := range newCans {
 		def := g.Items[id]
-		if def == nil || def.UseFunc != "ITEM_useSkillCanned" || def.Argument != fmt.Sprint(skillIDs[i]) || !strings.Contains(def.Memo, "机暴限定") {
+		if def == nil || def.UseFunc != "ITEM_useSkillCanned" || def.Argument != fmt.Sprint(skillIDs[i]) || !strings.Contains(def.Memo, "机械人龙") {
 			t.Fatalf("can %d def = %+v", id, def)
 		}
 		if mg, ok := mallGoods[id]; !ok || mg.Coin || mg.Price != 10 {
@@ -43,6 +43,12 @@ func TestMechaOnlyTCannedSkills(t *testing.T) {
 		for _, def := range []*data.ItemDef{g.Items[33229], g.Items[33003], g.Items[26043]} {
 			if def == nil || !w.cannedSkillPetAllowed(def, mecha) || w.cannedSkillPetAllowed(def, other) {
 				t.Errorf("T skill can %v should be mecha-only", def)
+			}
+		}
+		// 机械人龙系（六转机械人龙 203，闪/土豪/银帖伊诺斯 20152/20153/20154）也能学 T 技能。
+		for _, tp := range []int{203, 20152, 20153, 20154} {
+			if !w.cannedSkillPetAllowed(g.Items[33229], &Pet{TempNo: tp}) {
+				t.Errorf("mecha dragon (temp %d) should learn T skills", tp)
 			}
 		}
 		if g.Items[33227] == nil || !w.cannedSkillPetAllowed(g.Items[33227], &Pet{TempNo: 777}) {

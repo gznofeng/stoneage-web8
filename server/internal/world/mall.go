@@ -26,7 +26,7 @@ var mallGoods = map[int]mallItem{
 	32810: {Price: 10, Coin: false}, // 年兽礼盒（随机一只年兽）：积分 10
 	2240:  {Price: 10, Coin: false}, // 宠技罐头（习得撕裂伤口1，Argument=615）：积分 10
 	33227: {Price: 20, Coin: false}, // 冰天雪地（白虎限定）技能罐头（Argument=312，仅白虎可用）：积分 20
-	// T 技能罐头（机暴限定，仅机暴可学）：积分 10/个
+	// T 技能罐头（即机暴、机械人龙可学）：积分 10/个
 	33229: {Price: 10, Coin: false},
 	33230: {Price: 10, Coin: false},
 	33231: {Price: 10, Coin: false},

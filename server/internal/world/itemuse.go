@@ -67,7 +67,7 @@ func (w *World) cannedSkill(def *data.ItemDef) *data.Skill {
 
 const whiteTigerCannedSkillItem = 33227 // 冰天雪地（白虎限定）技能罐头
 
-// T 技能（机暴限定）：petskill2 中全部以 T 开头的技能（T水灵滋润 有 699/712 两个同效果编号）。
+// T 技能（机暴 / 机械人龙限定）：petskill2 中全部以 T 开头的技能（T水灵滋润 有 699/712 两个同效果编号）。
 var mechaOnlySkillIDs = map[int]bool{12: true, 13: true, 41: true, 52: true, 151: true, 152: true, 699: true, 712: true, 789: true}
 
 // petIsWhiteTiger 按宠物模板名判断白虎系（佩露夏 / 邪兽白虎等）。
@@ -79,16 +79,18 @@ func (w *World) petIsWhiteTiger(pet *Pet) bool {
 	return t != nil && (strings.Contains(t.Name, "佩露夏") || strings.Contains(t.Name, "白虎"))
 }
 
-// petIsMechaTyranno 按宠物模板名判断机暴系：帖拉所伊朵（含 304/698/967）、黄金机暴、Q版机暴。
+// petIsMechaTyranno 按宠物模板名判断机暴 / 机械人龙系：帖拉所伊朵（含 304/698/967）、黄金机暴、Q版机暴；
+// 机械人龙帖伊诺斯（temp 203 六转机械人龙，以及 20152/20153/20154 闪/土豪/银帖伊诺斯）也算，可以学 T 技能。
 func (w *World) petIsMechaTyranno(pet *Pet) bool {
 	if pet == nil || w.game == nil || w.game.Battle == nil {
 		return false
 	}
 	t := w.game.Battle.Temps[pet.TempNo]
-	return t != nil && (strings.Contains(t.Name, "帖拉所伊朵") || strings.Contains(t.Name, "机暴"))
+	return t != nil && (t.TempNo == 203 || strings.Contains(t.Name, "帖拉所伊朵") || strings.Contains(t.Name, "机暴") ||
+		strings.Contains(t.Name, "帖伊诺斯") || strings.Contains(t.Name, "机械人龙"))
 }
 
-// cannedSkillPetAllowed 限制特定技能罐头只能给指定宠物：33227 仅白虎；所有 T 技能仅机暴。
+// cannedSkillPetAllowed 限制特定技能罐头只能给指定宠物：33227 仅白虎；所有 T 技能仅机暴 / 机械人龙。
 func (w *World) cannedSkillPetAllowed(def *data.ItemDef, pet *Pet) bool {
 	if def == nil || pet == nil {
 		return false
@@ -109,11 +111,12 @@ func (w *World) cannedSkillPetLabel(def *data.ItemDef) string {
 	}
 	if def != nil {
 		if sk := w.cannedSkill(def); sk != nil && mechaOnlySkillIDs[sk.ID] {
-			return "机暴"
+			return "机暴、机械人龙"
 		}
 	}
 	return "指定宠物"
 }
+
 // argNum 是 sscanf(strstr(arg, key) + 一个字, "%d")：key 后面的整数（前面的空白可以跳过），找不到 key 或没有数字时 def。
 func argNum(arg, key string, def int) int {
 	i := strings.Index(arg, key)

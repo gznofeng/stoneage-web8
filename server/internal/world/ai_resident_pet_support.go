@@ -48,7 +48,7 @@ func (w *World) residentManualFitsPet(def *data.ItemDef, pet *Pet) bool {
 	if def == nil || pet == nil {
 		return false
 	}
-	if def.UseFunc == "ITEM_useSkillCanned" { // 白虎限定 / T 技能机暴限定，统一用同一套判断
+	if def.UseFunc == "ITEM_useSkillCanned" { // 白虎限定 / T 技能机暴、机械人龙限定，统一用同一套判断
 		return w.cannedSkillPetAllowed(def, pet)
 	}
 	return true
