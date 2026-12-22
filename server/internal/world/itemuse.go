@@ -74,6 +74,9 @@ var mechaOnlySkillIDs = map[int]bool{12: true, 13: true, 41: true, 52: true, 151
 var kaneOnlySkillIDs = map[int]bool{324: true}
 var rebirthEddieOnlySkillIDs = map[int]bool{542: true}
 
+// 撕裂伤口3（671）限定：金暴（斑尼迪克）、风暴、水暴（邦司凉朵）。
+var tearTyrannoOnlySkillIDs = map[int]bool{671: true}
+
 // petIsWhiteTiger 按宠物模板名判断白虎系（佩露夏 / 邪兽白虎等）。
 func (w *World) petIsWhiteTiger(pet *Pet) bool {
 	if pet == nil || w.game == nil || w.game.Battle == nil {
@@ -112,7 +115,21 @@ func (w *World) petIsRebirthEddie(pet *Pet) bool {
 	return t != nil && strings.Contains(strings.ToLower(t.Name), "rebirth艾迪希洛")
 }
 
-// cannedSkillPetAllowed 限制特定技能罐头只能给指定宠物：33227 仅白虎；所有 T 技能仅机暴 / 机械人龙。
+// petIsTearTyranno 按宠物模板名判断撕裂伤口3限定宠物：金暴斑尼迪克（含神圣斑尼迪克）、风暴、水暴邦司凉朵。
+func (w *World) petIsTearTyranno(pet *Pet) bool {
+	if pet == nil || w.game == nil || w.game.Battle == nil {
+		return false
+	}
+	t := w.game.Battle.Temps[pet.TempNo]
+	if t == nil {
+		return false
+	}
+	return strings.Contains(t.Name, "斑尼迪克") || strings.Contains(t.Name, "风暴") || strings.Contains(t.Name, "邦司凉朵") ||
+		strings.Contains(t.Name, "金暴") || strings.Contains(t.Name, "水暴")
+}
+
+// cannedSkillPetAllowed 限制特定技能罐头只能给指定宠物：33227 仅白虎；所有 T 技能仅机暴 / 机械人龙；
+// 撕裂伤口3 仅金暴 / 风暴 / 水暴。
 func (w *World) cannedSkillPetAllowed(def *data.ItemDef, pet *Pet) bool {
 	if def == nil || pet == nil {
 		return false
@@ -128,6 +145,8 @@ func (w *World) cannedSkillPetAllowed(def *data.ItemDef, pet *Pet) bool {
 			return w.petIsKane(pet)
 		case rebirthEddieOnlySkillIDs[sk.ID]:
 			return w.petIsRebirthEddie(pet)
+		case tearTyrannoOnlySkillIDs[sk.ID]:
+			return w.petIsTearTyranno(pet)
 		}
 	}
 	return true
@@ -147,6 +166,8 @@ func (w *World) cannedSkillPetLabel(def *data.ItemDef) string {
 				return "凯恩"
 			case rebirthEddieOnlySkillIDs[sk.ID]:
 				return "Rebirth艾迪希洛"
+			case tearTyrannoOnlySkillIDs[sk.ID]:
+				return "金暴、风暴、水暴"
 			}
 		}
 	}

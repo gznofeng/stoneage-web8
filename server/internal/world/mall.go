@@ -25,6 +25,7 @@ var mallGoods = map[int]mallItem{
 	32801: {Price: 50, Coin: false}, // 职业熟练度饰品lv5（装备在装饰品位置：战斗结束职业技能熟练度×5）：积分 50
 	32810: {Price: 10, Coin: false}, // 年兽礼盒（随机一只年兽）：积分 10
 	2240:  {Price: 10, Coin: false}, // 宠技罐头（习得撕裂伤口1，Argument=615）：积分 10
+	33001: {Price: 20, Coin: false}, // 撕裂伤口3技能罐头（Argument=671，仅金暴/风暴/水暴可学）：积分 20
 	33227: {Price: 20, Coin: false}, // 冰天雪地（白虎限定）技能罐头（Argument=312，仅白虎可用）：积分 20
 	33237: {Price: 20, Coin: false}, // 南极飓风技能罐头（Argument=324，仅凯恩可用）：积分 20
 	33238: {Price: 10, Coin: false}, // 疾速攻击罐头（Argument=542，仅Rebirth艾迪希洛可用）：积分 10
