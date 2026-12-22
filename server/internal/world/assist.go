@@ -3,6 +3,7 @@ package world
 import (
 	"time"
 
+	"sa/server/internal/data"
 	"sa/server/internal/proto"
 )
 
@@ -231,7 +232,30 @@ func (w *World) recoverWithAssist(e *entity, a fieldRecovery) bool {
 		a.petHP = max(a.petHP, rideHP)
 		ride = -1
 	}
-	for _, role := range [...]struct{ slot, threshold int }{{battle, a.petHP}, {ride, rideHP}} {
+	roles := [...]struct{ slot, threshold int }{{battle, a.petHP}, {ride, rideHP}}
+	// 免气滋润：装备了不耗气的滋润精灵（MAGIC_OtherRecovery）且精灵恢复开着时，
+	// 默认优先用它把人物、战宠和骑宠补满，不再按体力阈值停手，也不占保留气力；
+	// 指定了别的精灵时仍按玩家指定的来。
+	if a.spirits {
+		if freeSpirit := w.freeFieldSpiritSlot(e, a.spiritKey); freeSpirit >= 0 {
+			for _, role := range roles {
+				if role.slot < 0 || role.threshold <= 0 {
+					continue
+				}
+				p := w.petAt(e, role.slot)
+				if p == nil || p.Away || p.HP <= 0 || p.HP >= w.petMaxHP(p) {
+					continue
+				}
+				w.magicUseField(e, freeSpirit, role.slot+1)
+				return true
+			}
+			if a.healHP > 0 && e.char.HP > 0 && e.char.HP < maxHP {
+				w.magicUseField(e, freeSpirit, 0)
+				return true
+			}
+		}
+	}
+	for _, role := range roles {
 		slot := role.slot
 		if slot < 0 || role.threshold <= 0 {
 			continue
@@ -259,6 +283,32 @@ func (w *World) recoverWithAssist(e *entity, a fieldRecovery) bool {
 		}
 	}
 	return false
+}
+
+// freeFieldSpiritSlot 找装备位上可在地图使用、不耗气的滋润精灵（MAGIC_OtherRecovery）。
+// key 是玩家指定的精灵时只认那一个；否则挑回复量最高的一个。找不到回 -1。
+func (w *World) freeFieldSpiritSlot(e *entity, key string) int {
+	best, bestHeal := -1, -1
+	for i := range data.EquipSlots {
+		m, price := w.equipMagic(e, i)
+		if m == nil || m.Func != "MAGIC_OtherRecovery" || price != 0 || m.Field == 1 {
+			continue
+		}
+		heal := argNum(" "+m.Option, " ", 0)
+		if heal <= 0 {
+			continue
+		}
+		if key != "" {
+			if w.fieldSpiritKey(e.inv[i], m) != key {
+				continue
+			}
+			return i
+		}
+		if heal > bestHeal {
+			best, bestHeal = i, heal
+		}
+	}
+	return best
 }
 
 func (w *World) assistHealTarget(e *entity, a fieldRecovery, pet *Pet, target, maxHP, hp int) bool {
