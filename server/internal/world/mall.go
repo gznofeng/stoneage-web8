@@ -49,7 +49,7 @@ var mallGoods = map[int]mallItem{
 	18049: {Price: 25, Coin: false, Pet: 18049, Lv: 1, Name: "6.4成长 风10 风暴"},
 	20025: {Price: 35, Coin: false, Pet: 20025, Lv: 1, Name: "6.5成长 地5水5 Rebirth艾迪希洛"},
 	1610:  {Price: 50, Coin: false, Pet: 1610, Lv: 1, Name: "6.8成长 水10 佩鲁夏"},
-	1845:  {Price: 50, Coin: false, Pet: 1845, Lv: 1, Name: "凯恩（/pet 1845 同款）"},
+	1845:  {Price: 50, Coin: false, Pet: 1845, Lv: 1, Name: "6.8成长 风10 凯恩"},
 	// PK 系列道具（名字 PK 开头的全部）：石币 0
 	2172: {Price: 0, Coin: true}, // PK用气力回复药（气 100）
 	2173: {Price: 0, Coin: true}, // PK用耐久力回复药（耐 800）
