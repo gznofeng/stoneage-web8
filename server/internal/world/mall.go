@@ -26,6 +26,8 @@ var mallGoods = map[int]mallItem{
 	32810: {Price: 10, Coin: false}, // 年兽礼盒（随机一只年兽）：积分 10
 	2240:  {Price: 10, Coin: false}, // 宠技罐头（习得撕裂伤口1，Argument=615）：积分 10
 	33227: {Price: 20, Coin: false}, // 冰天雪地（白虎限定）技能罐头（Argument=312，仅白虎可用）：积分 20
+	33237: {Price: 20, Coin: false}, // 南极飓风技能罐头（Argument=324，仅凯恩可用）：积分 20
+	33238: {Price: 10, Coin: false}, // 疾速攻击罐头（Argument=542，仅Rebirth艾迪希洛可用）：积分 10
 	// T 技能罐头（即机暴、机械人龙可学）：积分 10/个
 	33229: {Price: 10, Coin: false},
 	33230: {Price: 10, Coin: false},
@@ -46,6 +48,7 @@ var mallGoods = map[int]mallItem{
 	18049: {Price: 25, Coin: false, Pet: 18049, Lv: 1, Name: "6.4成长 风10 风暴"},
 	20025: {Price: 35, Coin: false, Pet: 20025, Lv: 1, Name: "6.5成长 地5水5 Rebirth艾迪希洛"},
 	1610:  {Price: 50, Coin: false, Pet: 1610, Lv: 1, Name: "6.8成长 水10 佩鲁夏"},
+	1845:  {Price: 50, Coin: false, Pet: 1845, Lv: 1, Name: "凯恩（/pet 1845 同款）"},
 	// PK 系列道具（名字 PK 开头的全部）：石币 0
 	2172: {Price: 0, Coin: true}, // PK用气力回复药（气 100）
 	2173: {Price: 0, Coin: true}, // PK用耐久力回复药（耐 800）

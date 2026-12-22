@@ -70,6 +70,10 @@ const whiteTigerCannedSkillItem = 33227 // 冰天雪地（白虎限定）技能�
 // T 技能（机暴 / 机械人龙限定）：petskill2 中全部以 T 开头的技能（T水灵滋润 有 699/712 两个同效果编号）。
 var mechaOnlySkillIDs = map[int]bool{12: true, 13: true, 41: true, 52: true, 151: true, 152: true, 699: true, 712: true, 789: true}
 
+// 凯恩限定（E南极飓风 324）与 Rebirth艾迪希洛限定（疾速攻击 542）。
+var kaneOnlySkillIDs = map[int]bool{324: true}
+var rebirthEddieOnlySkillIDs = map[int]bool{542: true}
+
 // petIsWhiteTiger 按宠物模板名判断白虎系（佩露夏 / 邪兽白虎等）。
 func (w *World) petIsWhiteTiger(pet *Pet) bool {
 	if pet == nil || w.game == nil || w.game.Battle == nil {
@@ -90,6 +94,24 @@ func (w *World) petIsMechaTyranno(pet *Pet) bool {
 		strings.Contains(t.Name, "帖伊诺斯") || strings.Contains(t.Name, "机械人龙"))
 }
 
+// petIsKane 按模板名判断凯恩系（含 龌龊的凯恩 等）。
+func (w *World) petIsKane(pet *Pet) bool {
+	if pet == nil || w.game == nil || w.game.Battle == nil {
+		return false
+	}
+	t := w.game.Battle.Temps[pet.TempNo]
+	return t != nil && strings.Contains(t.Name, "凯恩")
+}
+
+// petIsRebirthEddie 按模板名判断 Rebirth艾迪希洛（普通艾迪希洛不算）。
+func (w *World) petIsRebirthEddie(pet *Pet) bool {
+	if pet == nil || w.game == nil || w.game.Battle == nil {
+		return false
+	}
+	t := w.game.Battle.Temps[pet.TempNo]
+	return t != nil && strings.Contains(strings.ToLower(t.Name), "rebirth艾迪希洛")
+}
+
 // cannedSkillPetAllowed 限制特定技能罐头只能给指定宠物：33227 仅白虎；所有 T 技能仅机暴 / 机械人龙。
 func (w *World) cannedSkillPetAllowed(def *data.ItemDef, pet *Pet) bool {
 	if def == nil || pet == nil {
@@ -98,8 +120,15 @@ func (w *World) cannedSkillPetAllowed(def *data.ItemDef, pet *Pet) bool {
 	if def.ID == whiteTigerCannedSkillItem {
 		return w.petIsWhiteTiger(pet)
 	}
-	if sk := w.cannedSkill(def); sk != nil && mechaOnlySkillIDs[sk.ID] {
-		return w.petIsMechaTyranno(pet)
+	if sk := w.cannedSkill(def); sk != nil {
+		switch {
+		case mechaOnlySkillIDs[sk.ID]:
+			return w.petIsMechaTyranno(pet)
+		case kaneOnlySkillIDs[sk.ID]:
+			return w.petIsKane(pet)
+		case rebirthEddieOnlySkillIDs[sk.ID]:
+			return w.petIsRebirthEddie(pet)
+		}
 	}
 	return true
 }
@@ -110,8 +139,15 @@ func (w *World) cannedSkillPetLabel(def *data.ItemDef) string {
 		return "白虎"
 	}
 	if def != nil {
-		if sk := w.cannedSkill(def); sk != nil && mechaOnlySkillIDs[sk.ID] {
-			return "机暴、机械人龙"
+		if sk := w.cannedSkill(def); sk != nil {
+			switch {
+			case mechaOnlySkillIDs[sk.ID]:
+				return "机暴、机械人龙"
+			case kaneOnlySkillIDs[sk.ID]:
+				return "凯恩"
+			case rebirthEddieOnlySkillIDs[sk.ID]:
+				return "Rebirth艾迪希洛"
+			}
 		}
 	}
 	return "指定宠物"
