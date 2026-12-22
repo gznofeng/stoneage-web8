@@ -23,7 +23,7 @@ import (
 //   startmsg / endmsg 开打时、打赢后说的话；steal:0/1 开打时 / 打赢后收走 item 指定的道具；additem 打赢后给的道具
 //   dieact:0 打赢后消失 time 秒（预设 120）；dieact:1 打赢后传送（NEWNPCENEMY 的按 OVER 各段的 FREE 条件选 WARP）
 //   enemylev      非 gym 模式强制所有敌人成这个等级（刷楼按层递增强制等级；不能叫 gymlev，npcArgNum 是子串比对）
-//   statrate      非 gym 模式按百分比缩放敌人的 HP/攻/防/敏（默认 100 不缩；刷楼用 38 把怪物属性缩到 38%）
+//   statrate      非 gym 模式按百分比缩放敌人的 HP/攻/防/敏（默认 100 不缩；刷楼用 60 把怪物属性缩到 60%）
 //   towerclear:1  打赢后把参战者记成刷楼通关（可去 5F 奖励官处领奖）
 //
 // 打赢后 endmsg 与 additem 给打完时还在场的每个玩家（原版 NPC_NPCEnemy_Dying 跑 Side[0] 的 5 格），steal 只对发起者。旧式传送逐人解队，牙洞护送和漆黑队伍另见下文。
@@ -348,7 +348,7 @@ func (w *World) npcEnemyRevivalTime(n *entity) time.Duration {
 }
 
 // npcEnemies 是 NPC_Util_getEnemy（mode 1）：enemyno 前 10 个依次出场（不存在的跳过），等级在敌人的等级范围内随机；
-// 参数 enemylev 有写时全部强制成这个等级（刷楼按层递增）；statrate 按百分比缩放 HP/攻/防/敏（默认 100，刷楼 38）。
+// 参数 enemylev 有写时全部强制成这个等级（刷楼按层递增）；statrate 按百分比缩放 HP/攻/防/敏（默认 100，刷楼 60）。
 // 大型敌人最多 5 只、只站前排：第 6 只以后的大型敌人和前五只里第一只普通敌人对调，前五只都是大型的就不出场。
 func (w *World) npcEnemies(arg string) []*battle.Fighter {
 	bd := w.game.Battle
