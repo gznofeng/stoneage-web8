@@ -16,6 +16,7 @@ import { ETC, FieldPanel } from "./fieldpanel.ts";
 import { BattleScreen } from "./battle.ts";
 import { Shop } from "./shop.ts";
 import { PetSkillShop, drawPetFusion, drawPetSelect } from "./petshop.ts";
+import { drawSuitPanel } from "./suitwnd.ts";
 import { noteEggs } from "./petfusion.ts";
 import { NPC_BTN, npcWindowLines, drawWideWindow, closesWindow, leftWindowSpot, openServerWindow, type WindowSpot } from "./serverwindow.ts";
 import { loadAi, RIDE_CERT } from "./ai.ts";
@@ -224,6 +225,14 @@ function drawNpcWindow(win: S2CNpcWindow, lines: string[], swap?: () => void) {
     drawPetFusion(ui, win, pets?.pets ?? [], (button, data) => {
       modal = null;
       if (button >= 0) app.net?.send({ t: "NpcWindowReply", id: win.id, seq: win.seq, button, data });
+    }, keyPressed.has("Escape"));
+    return;
+  }
+  if (win.kind === "suitex") {
+    // 套装兑换多 TAB 面板：点目标件回传 pick:<道具号>，服务端发确认窗
+    drawSuitPanel(ui, win, (button, data) => {
+      modal = null;
+      app.net?.send({ t: "NpcWindowReply", id: win.id, seq: win.seq, button, data });
     }, keyPressed.has("Escape"));
     return;
   }

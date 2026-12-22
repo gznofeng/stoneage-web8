@@ -10,6 +10,7 @@
 package world
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -75,6 +76,8 @@ var sxEntry = []int{1944, 1945, // 苍绿之兜3、铠3
 	1954, 1955, // 焰红之兜3、铠3
 	1959, 1960, // 岚黄之兜3、铠3
 }
+
+const sxEntryName = "苍绿/湛蓝/焰红/岚黄 3级兜/铠"
 
 // sxNames 是四套的名字（按下标与上面各阶道具的排列对应）
 var sxSuits = []string{"褐那", "碧华", "洛炎", "温特"}
@@ -142,7 +145,53 @@ func (w *World) suitExTalk(p, n *entity) {
 		return
 	}
 	w.face(p, n)
-	w.suitExShow(p, n)
+	w.suitExPanel(p, n)
+}
+
+// sxPanelItem / sxPanelTab / sxPanelData 是新版多 TAB 面板的 JSON 数据（客户端 suitwnd.ts 解析）。
+type sxPanelItem struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+	Need string `json:"need"`
+	Have int    `json:"have"`
+}
+type sxPanelTab struct {
+	Name  string        `json:"name"`
+	Items []sxPanelItem `json:"items"`
+}
+type sxPanelData struct {
+	Title string       `json:"title"`
+	Tabs  []sxPanelTab `json:"tabs"`
+}
+
+func (w *World) suitExPanel(p, n *entity) {
+	panel := sxPanelData{Title: "套装兑换"}
+	for _, part := range sxParts {
+		tab := sxPanelTab{Name: part.name}
+		for li, lv := range part.lv {
+			for _, id := range lv {
+				def := w.game.Items[id]
+				if def == nil {
+					continue
+				}
+				need := fmt.Sprintf("%s×3", sxEntryName)
+				if li > 0 {
+					need = fmt.Sprintf("%s×3", w.sxStageName(part, li-1))
+				}
+				have := w.sxCountOf(p, sxEntry)
+				if li > 0 {
+					have = w.sxCountOf(p, part.lv[li-1])
+				}
+				tab.Items = append(tab.Items, sxPanelItem{ID: id, Name: def.Name, Need: need, Have: have})
+			}
+		}
+		panel.Tabs = append(panel.Tabs, tab)
+	}
+	b, err := json.Marshal(panel)
+	if err != nil {
+		return
+	}
+	w.sendWindow(p, n, "suitex", 0, sxMain, string(b))
 }
 
 // suitExShow 发部位选单
@@ -181,7 +230,7 @@ func (w *World) suitExTarget(p, n *entity, pi, page int) {
 			var need string
 			switch {
 			case li == 0:
-				need = "3阶兜铠×3"
+				need = sxEntryName + "×3"
 			case si < len(part.lv[li-1]):
 				// 升阶：上一阶（任意套）×3；同阶换套：上一阶的同套件 ×1
 				need = fmt.Sprintf("%s×3", w.sxStageName(part, li-1))
@@ -244,6 +293,26 @@ func (w *World) suitExReply(p, n *entity, win *npcWindow, button int, arg string
 		if button == BtnCancel {
 			return
 		}
+		if strings.HasPrefix(arg, "pick:") {
+			targetID := data.Atoi(strings.TrimPrefix(arg, "pick:"))
+			if targetID == 0 || w.game.Items[targetID] == nil {
+				return
+			}
+			pi, li := sxLocate(targetID)
+			if pi < 0 || li < 0 {
+				return
+			}
+			part := sxParts[pi]
+			matName, have := sxEntryName, w.sxCountOf(p, sxEntry)
+			if li > 0 {
+				matName = w.sxStageName(part, li-1)
+				have = w.sxCountOf(p, part.lv[li-1])
+			}
+			text := fmt.Sprintf("「%s」\n材料：%s×3（身上有%d件）\n确定兑换？", w.game.Items[targetID].Name, matName, have)
+			w.sendWindow(p, n, "message", BtnOK|BtnCancel, sxVerify, npcText(text))
+			p.window.cost, p.window.event = targetID, 0
+			return
+		}
 		sel := data.Atoi(arg)
 		if sel < 1 || sel > len(sxParts) {
 			return
@@ -295,7 +364,7 @@ func (w *World) suitExReply(p, n *entity, win *npcWindow, button int, arg string
 		count := 3
 		var matName string
 		if li == 0 { // 入口：四系的 3 阶兜或铠任意混 ×3
-			matName = "四系3阶兜/铠"
+			matName = sxEntryName
 		} else {
 			matName = w.sxStageName(part, li-1)
 		}
@@ -310,7 +379,7 @@ func (w *World) suitExReply(p, n *entity, win *npcWindow, button int, arg string
 		p.window.cost, p.window.event = targetID, page // 确认窗记目标道具号与来源页（换完回这一页）
 	case sxVerify:
 		if button == BtnCancel {
-			w.suitExShow(p, n)
+			w.suitExPanel(p, n)
 			return
 		}
 		targetID := win.cost
@@ -388,7 +457,7 @@ func (w *World) suitExReply(p, n *entity, win *npcWindow, button int, arg string
 			msg += fmt.Sprintf("旧装备上镶的%d颗宝石已还给你。", n)
 		}
 		w.sysMsg(p, msg, colorYellow)
-		w.suitExTarget(p, n, pi, win.event) // 换完回目标选单（材料还有剩就能连续换）
+		w.suitExPanel(p, n) // 换完回多 TAB 面板（材料还有剩就能连续换）
 	}
 }
 
