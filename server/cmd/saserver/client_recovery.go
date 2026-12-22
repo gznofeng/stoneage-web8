@@ -15,9 +15,9 @@ func patchBattleRecovery(smart []byte) []byte {
 		`const DISABLED = new Set`, `import { canCastInBattle, mpRecovery, petRecovery, playerRecovery, usableRecoverySpells } from "./battle_recovery.js";
 
 const DISABLED = new Set`,
-		`  const spells = c.inv.filter((it) => it.magic && it.magicField !== 2 && Math.floor(it.magicMp * 80 / 100) <= meF.mp); // 光精 MP 八折（同原版的 AI）`,
+		`  const spells = allSpells.filter((it) => it.magic && it.magicField !== 2 && Math.floor(it.magicMp * 80 / 100) <= meF.mp); // 光精 MP 八折（同原版的 AI）`,
 		`  const canCast = canCastInBattle(meF);
-  const spells = canCast ? c.inv.filter((it) => it.slot < 9 && it.magic && it.magicField !== 2 && it.magicMp <= meF.mp) : [];
+  const spells = canCast ? allSpells.filter((it) => (it.slot < 9 || it.slot >= 100 && it.slot < 109) && it.magic && it.magicField !== 2 && it.magicMp <= meF.mp) : [];
   const petHealing = petRecovery(c.pet, f(pet), needs);`)
 	updated = replaceRecoverySection(updated, "/** 说明里\"回复\"", "// ---------------- 学习", "")
 	updated = replaceRecoverySection(updated, "  // 补血\n", "  // 复活\n", `  // Use the pet's group heal before spending the player's MP or items on the same injuries.
