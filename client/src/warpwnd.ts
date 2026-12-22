@@ -215,7 +215,7 @@ export class WarpWindow {
     let ly = y + 102;
     for (const [key, name, lv] of FUSION_LINKS) {
       if (ui.text(x + 40, ly, `· ${name}`, FONT.WHITE, `warp-${key}`)) this.go(key, name);
-      if (ui.hovered(`warp-${key}`)) this.host.ui.bottomLine = key === "fusion.lab" ? `${name}：点这里传送过去找提炼师合成营养剂。` : `${name}（${lv}）：点这里传送过去打材料。`;
+      if (ui.hovered(`warp-${key}`)) this.host.ui.bottomLine = key === "fusion.lab" ? `${name}：点这里传送过去找提炼师兑换最高级 A 级药露。` : `${name}（${lv}）：点这里传送过去打材料。`;
       ui.text(x + W * 64 - LV_RIGHT - measure(lv), ly, lv, FONT.YELLOW);
       ly += ROW;
     }
@@ -224,7 +224,7 @@ export class WarpWindow {
     ly += ROW;
     ui.text(x + 28, ly, "攻击：帕拉火洞窟 130扑满乌力 / 敏捷：凯菈村 风村布依伦斯", FONT.AQUA);
     ly += ROW;
-    ui.text(x + 28, ly, "材料用于合成宠物蛋营养剂（5级加成最高）", FONT.GRAY);
+    ui.text(x + 28, ly, "五级材料可兑换最高级 A 级药露（+250）", FONT.GRAY);
   }
 
   /** 传送：发给服务端（战斗中服务端会拒绝），提示并收起面板 */

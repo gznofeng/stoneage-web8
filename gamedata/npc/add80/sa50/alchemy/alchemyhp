@@ -47,10 +47,10 @@ AddItem:1558
 
 ####  µÈ¼¶5Ò©·Û ####
 {
-CHANGEITEM:1562
+CHANGEITEM:20936
 NeedItem:1582
 FREE:ITEM=1582&GOLD>=1000
 DelGold:1000
 DelItem:1582*1
-AddItem:1562
+AddItem:20936
 }
