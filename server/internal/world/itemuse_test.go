@@ -910,3 +910,46 @@ func TestItemWarpRecordingLuggage(t *testing.T) {
 		t.Fatal("panic")
 	}
 }
+
+// 人物用回复道具/战外自动吃药后要发 Status，客户端才看得到 HP 变化（精灵本来就发）。
+func TestItemRecoverySendsStatus(t *testing.T) {
+	w, db, g := setup(t)
+	c, cl := petOwner(t, w, db, "selfheal", 10, 60)
+	id := int(c.ID)
+	def := g.Items[1500] // 耐久力回复药：Field=0，野外可用
+	if def == nil {
+		t.Fatal("找不到 1500 耐久力回复药")
+	}
+	slot := bagSlot(w, id, def)
+	var maxHP int
+	w.Do(func() {
+		e := w.players[id]
+		maxHP, _ = w.maxHPMP(e)
+		e.char.HP = maxHP / 4
+	})
+	cl.take()
+	w.ItemUse(id, slot, 0)
+	msgs := cl.take()
+	st, ok := find[*proto.Status](msgs)
+	if !ok || st == nil || st.HP <= maxHP/4 {
+		t.Fatalf("吃药后没有发更新 HP 的 Status：%q", fmtMsgs(msgs))
+	}
+
+	// 战外自动恢复吃药同样要刷新客户端血量。
+	bagSlot(w, id, def)
+	w.Do(func() {
+		e := w.players[id]
+		e.char.HP = maxHP / 4
+		e.assist.medicine, e.assist.healHP = true, 95
+	})
+	cl.take()
+	var healed bool
+	w.Do(func() { healed = w.tickAssistRecovery(w.players[id]) })
+	if !healed {
+		t.Fatal("战外恢复应吃下补血道具")
+	}
+	msgs = cl.take()
+	if st, ok := find[*proto.Status](msgs); !ok || st == nil || st.HP <= maxHP/4 {
+		t.Fatalf("战外恢复吃药后没有发 Status：%q", fmtMsgs(msgs))
+	}
+}

@@ -533,6 +533,9 @@ func (w *World) useRecoveryField(e, who *entity, slot int, def *data.ItemDef, pe
 	if pet != nil {
 		w.petsChanged(e)
 	}
+	// 回复药改的是服务端 e.char.HP/MP，不补发 Status 客户端面板会一直显示旧血
+	// （精灵走 magicUseField 有 sendStatus，所以只有药/料理回复会看起来“没补”）。
+	w.sendStatus(e)
 	if who != e {
 		w.sendStatus(who)
 		w.saveProgress(who)
