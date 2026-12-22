@@ -198,7 +198,15 @@ export class AiWindow {
       for (const sk of (skills ?? []).filter((x) => x.field !== 2)) out.push({ kind: "skill", name: sk.name, target: skillTargets(sk.target)[0] });
     } else {
       out.push({ kind: "attack", name: "", target: "auto" }, { kind: "guard", name: "", target: "auto" });
-      for (const it of this.host.inv().filter((x) => x.magic && x.magicField !== 2)) out.push({ kind: "magic", name: it.magic, target: magicTargets(it.magicTarget)[0] });
+      // 装备可以有两套咒术（私服扩展：MagicID + MagicID2，如福利lv5弓的 滋润Lv5 + 恩惠Lv5），两套都能选。
+      const seen = new Set<string>();
+      for (const it of this.host.inv()) {
+        for (const [name, fld, tgt] of [[it.magic, it.magicField, it.magicTarget], [it.magic2, it.magic2Field, it.magic2Target]] as const) {
+          if (!name || fld === 2 || seen.has(name)) continue;
+          seen.add(name);
+          out.push({ kind: "magic", name, target: magicTargets(tgt)[0] });
+        }
+      }
       for (const sk of this.host.professionSkills()) out.push({ kind: "profession", name: sk.name, target: professionTargets(sk)[0] });
     }
     return out;
@@ -209,7 +217,7 @@ export class AiWindow {
       case "auto": return "智能判断";
       case "attack": return "普通攻击";
       case "guard": return "防御";
-      case "magic": return this.host.inv().some((x) => x.magic === a.name) ? a.name : `${a.name}（没装备）`;
+      case "magic": return this.host.inv().some((x) => x.magic === a.name || x.magic2 === a.name) ? a.name : `${a.name}（没装备）`;
       case "skill": return (skills ?? []).some((x) => x.name === a.name) ? a.name : `${a.name}（这只没有）`;
       case "profession": return this.host.professionSkills().some((x) => x.name === a.name) ? `职业技能：${a.name}` : `${a.name}（尚未学会）`;
     }
@@ -227,7 +235,13 @@ export class AiWindow {
   }
 
   private targetsFor(a: AiAction, pet: boolean, skills: PetSkill[] | null): AiTarget[] {
-    if (a.kind === "magic") { const m = this.host.inv().find((x) => x.magic === a.name); return m ? magicTargets(m.magicTarget) : ["auto"]; }
+    if (a.kind === "magic") {
+      for (const x of this.host.inv()) {
+        if (x.magic === a.name) return magicTargets(x.magicTarget);
+        if (x.magic2 === a.name) return magicTargets(x.magic2Target);
+      }
+      return ["auto"];
+    }
     if (a.kind === "skill") { const sk = (skills ?? []).find((x) => x.name === a.name); return sk ? skillTargets(sk.target) : ["auto"]; }
     if (a.kind === "profession") { const sk = this.host.professionSkills().find((x) => x.name === a.name); return sk ? professionTargets(sk) : ["auto"]; }
     return ["auto"];
