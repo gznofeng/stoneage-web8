@@ -5,6 +5,8 @@ warpfl:40005
 warpx:8
 warpy:3
 statrate:60
+atkrate:200
+quickrate:70
 enemylev:145
 noclone:1
 askbattlemsg1:要挑战第5层最终守卫吗？

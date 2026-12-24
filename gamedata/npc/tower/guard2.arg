@@ -4,6 +4,8 @@ warpfl:40003
 warpx:5
 warpy:7
 statrate:60
+atkrate:200
+quickrate:70
 enemylev:128
 noclone:1
 askbattlemsg1:ÒªÌôÕ½µÚ2²ãÊØÎÀÂğ£¿
