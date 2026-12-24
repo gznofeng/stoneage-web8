@@ -508,24 +508,30 @@ func (w *World) gmCommand(e *entity, text string) bool {
 		oldLevel := c.Level
 		c.Level = n
 		c.Exp = 0 // 经验按级累计，改成这一级的起点
+		added := 0
 		if n > oldLevel {
 			// 和 gainExp 的普通升级一致：每升一级补升级点数、DP 和魅力；
 			// 原来这里直接设等级却漏了这些，设成 140 级后没有属性点可加。
 			levels := n - oldLevel
-			c.Points += levels * w.Rules.LevelUpPoints
+			added = addCharStatPoints(c, levels*w.Rules.LevelUpPoints)
 			for lv := oldLevel; lv < n; lv++ {
 				c.DP += (lv + 1) * 10
 			}
 			c.Charm = min(100, c.Charm+levels*CharmPerLevel)
-			if e.aiActor != nil && e.aiActor.resident != nil {
-				w.distributeResidentPoints(e, levels*w.Rules.LevelUpPoints, c.Level)
+			if c.Trans == 5 && c.Level >= MaxLevel {
+				if extra := w.topUpFiveTrans140(c); extra > 0 {
+					added += extra
+				}
+			}
+			if e.aiActor != nil && e.aiActor.resident != nil && added > 0 {
+				w.distributeResidentPoints(e, added, c.Level)
 			}
 		}
 		changed()
 		if n != oldLevel {
 			w.broadcastPlayerLevel(e)
 		}
-		reply("等级设为 %d，补发 %d 点属性点", n, max(0, n-oldLevel)*w.Rules.LevelUpPoints)
+		reply("等级设为 %d，补发 %d 点属性点", n, added)
 	case "/exp":
 		n := num(1, 1, math.MaxInt32)
 		if bad {
@@ -544,13 +550,20 @@ func (w *World) gmCommand(e *entity, text string) bool {
 		if bad {
 			return usage()
 		}
+		if room := max(0, maxCharStatPoints-(c.Vital+c.Str+c.Tgh+c.Dex)); n > room {
+			n = room
+		}
 		c.Points = n
 		changed()
-		reply("可分配点数设为 %d（在状态窗口里分配）", n)
+		reply("可分配点数设为 %d（总属性点上限%d；在状态窗口里分配）", n, maxCharStatPoints)
 	case "/stat":
 		v := [4]int{num(1, 0, 1000), num(2, 0, 1000), num(3, 0, 1000), num(4, 0, 1000)}
 		if bad {
 			return usage()
+		}
+		if v[0]+v[1]+v[2]+v[3]+c.Points > maxCharStatPoints {
+			reply("体腕耐敏+可分配点数不能超过%d点", maxCharStatPoints)
+			return true
 		}
 		c.Vital, c.Str, c.Tgh, c.Dex = v[0], v[1], v[2], v[3]
 		c.ToughRemainder = 0

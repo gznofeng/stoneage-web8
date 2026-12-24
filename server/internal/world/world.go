@@ -510,6 +510,7 @@ func (w *World) Enter(c store.Character, cl Client) {
 		}
 		e := &entity{id: int(c.ID), kind: "player", name: c.Name, sprite: c.Sprite, floor: c.Floor, x: c.X, y: c.Y,
 			dir: c.Dir, client: cl, char: c, visible: map[int]bool{}, stepTokens: StepBurst}
+		statTopUp := w.topUpFiveTrans140(&e.char)
 		w.players[e.id] = e
 		w.residentHumanArrived()
 		w.setLuck(e)
@@ -551,6 +552,10 @@ func (w *World) Enter(c store.Character, cl Client) {
 		if fromArena {
 			w.save(e)
 			w.sysMsg(e, "重新登录已返回场外。准备期间可找家族对战向导重新入场。", colorYellow)
+		}
+		if statTopUp > 0 {
+			w.save(e)
+			w.sysMsg(e, fmt.Sprintf("5转140级属性点已补满到%d点。", maxCharStatPoints), colorYellow)
 		}
 		w.notifyLoginLogout(e, true) // 名片上的在线
 		w.deliverStoredMails(e)      // MessageFlush

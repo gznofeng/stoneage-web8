@@ -1458,9 +1458,15 @@ func (w *World) gainExp(e *entity, exp int) int {
 		c.DP += (c.Level + 1) * 10
 		c.Level++
 		ups++
-		c.Points += w.Rules.LevelUpPoints
-		if e.aiActor != nil && e.aiActor.resident != nil {
-			w.distributeResidentPoints(e, w.Rules.LevelUpPoints, c.Level)
+		addedPoints := addCharStatPoints(c, w.Rules.LevelUpPoints)
+		if e.aiActor != nil && e.aiActor.resident != nil && addedPoints > 0 {
+			w.distributeResidentPoints(e, addedPoints, c.Level)
+		}
+	}
+	// 5转140级补满属性点 605（自然升级到140时先到602，再补3点）
+	if c.Trans == 5 && c.Level >= MaxLevel {
+		if added := w.topUpFiveTrans140(c); added > 0 && e.aiActor != nil && e.aiActor.resident != nil {
+			w.distributeResidentPoints(e, added, c.Level)
 		}
 	}
 	c.Charm = min(100, c.Charm+ups*CharmPerLevel)

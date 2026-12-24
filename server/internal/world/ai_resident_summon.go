@@ -333,8 +333,9 @@ func (w *World) newSummonSparring(leader *entity) *aiActorProfile {
 	grow := &entity{char: c, aiActor: p}
 	for grow.char.Level < target {
 		grow.char.Level++
-		grow.char.Points += w.Rules.LevelUpPoints
-		w.distributeResidentPoints(grow, w.Rules.LevelUpPoints, grow.char.Level)
+		if added := addCharStatPoints(&grow.char, w.Rules.LevelUpPoints); added > 0 {
+			w.distributeResidentPoints(grow, added, grow.char.Level)
+		}
 	}
 	c = grow.char
 	c.Charm = min(100, data.InitialCharm+CharmPerLevel*(target-1))

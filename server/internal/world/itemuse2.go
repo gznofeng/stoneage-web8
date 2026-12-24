@@ -60,7 +60,10 @@ func (w *World) useItem2(e *entity, slot int, def *data.ItemDef, pet *Pet) {
 		w.useUp(e, slot)
 		w.itemsChanged(e)
 	case "ITEM_useSkup":
-		e.char.Points++ // CHAR_SKILLUPPOINT + 1
+		if addCharStatPoints(&e.char, 1) == 0 { // 超过人物属性点上限 605 时不再增加、不消耗
+			w.sysMsg(e, fmt.Sprintf("属性点已达上限%d点。", maxCharStatPoints), colorWhite)
+			return
+		}
 		w.sysMsg(e, "你感受到自己的能力被提升了。", colorWhite)
 		w.useUp(e, slot)
 		w.itemsChanged(e)
@@ -344,7 +347,6 @@ func (w *World) frogPetBox(e *entity, slot int, def *data.ItemDef) {
 	w.sysMsg(e, msg, colorYellow)
 }
 
-
 // petBox 是 ITEM_usePetBox（额外新功能，MM宝箱）：argument 是敌人编号，用掉后得到一只
 // 该敌人等级范围内的宠物（宠物栏满了不用掉）。开出来的宠物是最极品的三维成长：ALLOCPOINT 照
 // ENEMY_createEnemy 的满随机（每项 +2、再全给 +10），档次拉到最高档 5（petLevelUp 的 5.5..6.0 倍率）。
@@ -357,7 +359,7 @@ func (w *World) petBox(e *entity, slot int, def *data.ItemDef) {
 	}
 	pet := w.petFromEnemy(en)
 	pet.Owner = e.char.ID // 宝箱开出来的 MM 要记到开箱人名下：宠物转生查 Owner（transTalk 的"并不是你的啊"）
-	pet.LimitLevel = 79 // 同原私服：MM 宝箱开出的 1 级 MM 上限直接 79，不用带去看风景逐段抬上限
+	pet.LimitLevel = 79   // 同原私服：MM 宝箱开出的 1 级 MM 上限直接 79，不用带去看风景逐段抬上限
 	// 最极品：ALLOCPOINT 照满随机的上限重算（原版每项 ±2、再随机 +10；这里全取 +2、10 点按 3/3/2/2 分），
 	// 初始三维按同样的满配 grow 重算，档次最高档 5（petLevelUp 用 5.5..6.0 倍率）
 	base := w.game.Battle.Temps[en.TempNo].Base
@@ -378,7 +380,6 @@ func (w *World) petBox(e *entity, slot int, def *data.ItemDef) {
 	w.itemsChanged(e) // 宝箱已用掉：道具栏要发给客户端并存档（漏了的话客户端还看到箱子）
 	w.sysMsg(e, fmt.Sprintf("从宝箱里跳出了一只%s（Lv%d，极品成长）！", pet.Name, pet.Level), colorYellow)
 }
-
 
 // pointReset 是洗点石（ITEM_PointReset，额外新功能）：等级与转生不变，把已分配到体力 / 腕力 / 耐力 / 敏捷的
 // 点数全部收回（加回 c.Points），玩家重新加。转生的基础值也一并收回（转生次数多的收回得多），HP 记 -1 按
