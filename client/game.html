@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>石器时代 8.0 新手手册</title>
+<style>
+:root{--bg:#15120c;--panel:#211b12;--panel2:#2b2318;--line:#53442e;--gold:#f3c95b;--green:#9fd36b;--text:#f1e8d6;--muted:#c6b79c;--blue:#8fd4ff}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(circle at 50% -10%,#3a2c18 0,#15120c 42%,#0d0b08 100%);color:var(--text);font:16px/1.8 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 70px}
+header{position:sticky;top:0;z-index:20;background:rgba(21,18,12,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav{max-width:1080px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:19px;font-weight:800;color:var(--gold);letter-spacing:1px;white-space:nowrap}
+.start{display:inline-block;background:linear-gradient(#ffe08a,#d9a33d);color:#2a1800;font-weight:800;padding:9px 22px;border-radius:999px;border:1px solid #ffe9a6;box-shadow:0 3px 0 #7a5518;white-space:nowrap}
+.start:hover{text-decoration:none;filter:brightness(1.06)}
+.hero{padding:46px 0 24px;text-align:center}
+.hero h1{font-size:clamp(28px,5vw,46px);line-height:1.25;margin:0 0 12px;color:var(--gold);text-shadow:0 2px 0 #4a3412}
+.hero p{color:var(--muted);margin:0;font-size:16px}
+.route{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:20px 0 0}
+.route span{background:var(--panel2);border:1px solid var(--line);color:var(--gold);padding:6px 12px;border-radius:8px;font-size:14px}
+.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:28px 0 8px}
+.toc a{display:block;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--text);font-size:14px}
+.toc a:hover{background:var(--panel2);text-decoration:none;border-color:var(--gold)}
+.toc b{color:var(--gold);margin-right:6px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:18px 0;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+h2{font-size:24px;color:var(--gold);margin:0 0 12px;padding-bottom:10px;border-bottom:1px dashed var(--line)}
+h3{font-size:18px;color:var(--green);margin:20px 0 8px}
+p{margin:8px 0}
+ul,ol{margin:8px 0 8px 22px;padding:0}
+li{margin:4px 0}
+strong{color:#fff4cf}
+.tip{background:rgba(159,211,107,.09);border-left:4px solid var(--green);border-radius:8px;padding:12px 14px;margin:12px 0}
+.warn{background:rgba(243,201,91,.09);border-left:4px solid var(--gold);border-radius:8px;padding:12px 14px;margin:12px 0}
+.big{background:linear-gradient(180deg,rgba(243,201,91,.16),rgba(243,201,91,.05));border:1px solid rgba(243,201,91,.55);border-radius:12px;padding:16px 18px;margin:14px 0}
+.big h3{color:var(--gold);margin-top:4px}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--panel2);color:var(--gold)}
+code{background:#120f0a;border:1px solid #3a2f20;border-radius:5px;padding:1px 5px;color:#ffe3a3;font-size:14px}
+.small{color:var(--muted);font-size:14px}
+footer{text-align:center;color:var(--muted);font-size:14px;margin-top:26px}
+@media (max-width:640px){
+  .wrap{padding:0 12px 50px}.nav{padding:10px 12px}.brand{font-size:16px}.start{padding:8px 16px;font-size:14px}
+  section{padding:18px 16px}h2{font-size:21px}
+  table{display:block;overflow-x:auto}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">石器时代 8.0 · 新手手册</div>
+    <a class="start" href="/">开始游戏</a>
+  </div>
+</header>
+<main class="wrap">
+  <div class="hero">
+    <h1>新手手册</h1>
+    <p>从第一次进游戏，到 5 转 120、转宠、融合、四系列装备，再到最后刷楼。</p>
+    <div class="route">
+      <span>新手入门</span><span>练级到 120</span><span>人物 1～5 转</span><span>5 转 120</span><span>灵项链 · 转宠</span><span>融合 · 换药</span><span>四系列装备</span><span>刷楼</span>
+    </div>
+  </div>
+
+  <nav class="toc" aria-label="目录">
+    <a href="#start"><b>01</b>新手入门</a>
+    <a href="#level120"><b>02</b>练级到 120</a>
+    <a href="#rebirth"><b>03</b>人物 1～5 转</a>
+    <a href="#pet"><b>04</b>灵项链 · 转宠</a>
+    <a href="#fusion"><b>05</b>融合 · 换药</a>
+    <a href="#suit"><b>06</b>四系列装备</a>
+    <a href="#tower"><b>07</b>最后刷楼</a>
+  </nav>
+
+  <section id="start">
+    <h2>01 · 新手入门</h2>
+    <ol>
+      <li>登录游戏，创建角色，进入游戏。</li>
+      <li>先打开背包和人物界面，把能穿的武器、防具穿上。</li>
+      <li>学<strong>捕捉</strong>，遇到 <strong>1 级宠物</strong>就抓一只，人和宠物一起打怪。</li>
+      <li>找职业教官就职。三个职业：
+        <ul>
+          <li><strong>白狼勇士</strong>：近战物理</li>
+          <li><strong>闇灵法师</strong>：魔法</li>
+          <li><strong>追猎者（猎人）</strong>：弓、回旋镖、陷阱、毒素、结界</li>
+        </ul>
+      </li>
+      <li>接任务、打怪、升级。打不过就先升级、换装备、带好药和宠物。</li>
+    </ol>
+    <div class="tip">属性相克：<strong>地克水、水克火、火克风、风克地</strong>。打克制属性的怪更轻松。</div>
+  </section>
+
+  <section id="level120">
+    <h2>02 · 练级到 120 级</h2>
+    <ol>
+      <li>前期在渔村附近打低等级怪。</li>
+      <li>30 级以后按等级去适级练级点：</li>
+    </ol>
+    <table>
+      <thead><tr><th>等级</th><th>练级点</th></tr></thead>
+      <tbody>
+        <tr><td>1～15</td><td>柯奥山小洞窟</td></tr>
+        <tr><td>15～20</td><td>阿布的洞窟</td></tr>
+        <tr><td>25～45</td><td>奇努伊海底通路</td></tr>
+        <tr><td>45～60</td><td>五兄弟洞窟</td></tr>
+        <tr><td>55～61</td><td>吉鲁采石场</td></tr>
+        <tr><td>65～75</td><td>亚伊欧城区</td></tr>
+        <tr><td>100 以后</td><td>凯菈村、波拉岛等高级练级点</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>可以用传送面板直接去练级点，也可以组队练，经验更快。</li>
+      <li>人物和宠物都要补血，装备及时换，宠物忠诚度不要掉太低。</li>
+    </ul>
+    <div class="tip">先把人物练到 <strong>120 级</strong>，准备第一次转生。</div>
+  </section>
+
+  <section id="rebirth">
+    <h2>03 · 人物转生 1～5 转</h2>
+    <div class="big">
+      <h3>重点：本服人物转生每转都免任务</h3>
+      <p>1～5 转都只看两个条件：</p>
+      <ol>
+        <li>人物等级 <strong>120 级以上</strong></li>
+        <li>可分配属性点已经加完</li>
+      </ol>
+      <p><strong>不用做四洞任务，不用交守护兽，不用做转生前置任务。</strong></p>
+    </div>
+    <h3>在哪转生</h3>
+    <p>漆黑的洞窟地下 20 楼，坐标 <strong>(31,28)</strong>，找<strong>精灵王</strong>。</p>
+    <h3>转生规则</h3>
+    <ul>
+      <li>最多 <strong>5 转</strong>。</li>
+      <li>每次转生后变回 <strong>1 级</strong>，经验归零；练回 120 级后继续下一转。</li>
+      <li>转生时如果身上带着魔界之门碎片，会被收走。</li>
+      <li>4 转升 5 转时，额外送「机暴骑乘学习同意书」和随机一本六大骑宠证书。</li>
+    </ul>
+    <div class="big">
+      <h3>5 转 1 级就是极品人底子</h3>
+      <ul>
+        <li>5 转 1 级时，体、腕、耐、敏四项基础归零。</li>
+        <li><strong>直接送 120 点可分配属性点</strong>。</li>
+        <li>之后每升一级再给 3 点；人物满级是 140 级。</li>
+        <li>5 转 120 级大约有 <strong>477 点</strong>可分配；5 转 140 级大约有 <strong>537 点</strong>。</li>
+      </ul>
+      <p>只要一路免任务转到 5 转 1 级，就直接拿到极品人的底子，不用靠任务数量、守护兽或前几转的数值来堆。</p>
+    </div>
+  </section>
+
+  <section id="pet">
+    <h2>04 · 灵项链、玛蕾菲雅、转宠</h2>
+    <h3>玛蕾菲雅（MM）从哪来</h3>
+    <p>完成新藏任务后，回玛丽娜丝渔村找<strong>愿藏的祖母</strong>，她会给你一只玛蕾菲雅和项链。</p>
+    <p>MM 初始等级上限只有 10 级，要带着她按提示到各地图说话，上限会一段段提高，最后练到 <strong>79 级</strong>。</p>
+    <div class="warn">
+      <ul>
+        <li>MM 最晚在 <strong>73 级前</strong>喂灵项链；74 级以后再喂也会消耗，但不再加成长。</li>
+        <li>转宠用的 MM 必须停在 <strong>79 级</strong>，超过 79 级找精灵王会出问题。</li>
+        <li>宠物栏里只能带一只 MM。</li>
+      </ul>
+    </div>
+    <h3>打灵项链</h3>
+    <table>
+      <thead><tr><th>灵项链</th><th>属性</th><th>掉落地方</th></tr></thead>
+      <tbody>
+        <tr><td>地灵项链</td><td>防御 +2</td><td>琉璃洞窟一楼（绿人龙）</td></tr>
+        <tr><td>水灵项链</td><td>体力 +2</td><td>碧青洞窟一楼（蓝人龙）</td></tr>
+        <tr><td>火灵项链</td><td>攻击 +2</td><td>深红洞窟一楼（红人龙）</td></tr>
+        <tr><td>风灵项链</td><td>敏捷 +2</td><td>玄黄洞窟一楼（黄人龙）</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>可以用传送面板的「转生」页直接传送过去。</li>
+      <li>四灵兽掉的是<strong>极品灵项链</strong>，基础掉落约 3%。</li>
+      <li>四灵兽不掉灵石，灵石要靠其他来源凑。</li>
+      <li>也可以拿灵石找渔村祖母随机镶嵌成灵项链，纯项链概率很低，而且可能会降低其他属性，使用前先看清楚。</li>
+    </ul>
+    <p>MM 吃灵项链会加对应成长，每项最高 50。转宠公式里 MM 成长合计按最高 150 计算，所以喂到总和 150 左右就够用。</p>
+    <h3>转宠</h3>
+    <p>位置同样是漆黑洞窟地下 20 楼 <strong>(31,28)</strong> 的精灵王。</p>
+    <ul>
+      <li>人物 <strong>120 级以上</strong>。</li>
+      <li>宠物栏里只有一只 <strong>79 级 MM</strong>。</li>
+      <li>要转的目标宠物 <strong>80 级以上</strong>。</li>
+      <li>目标宠物不能骑着、不能是融合宠、不能是 MM 本身。</li>
+      <li>每只宠物最多转 <strong>2 次</strong>；第二次转生要用二代 MM。</li>
+    </ul>
+    <p>转生后：MM 会被收走；背包里的灵项链、灵石会被收走；目标宠物变回 1 级；名字和技能保留；成长按 MM 和宠物自己的成长重新计算。</p>
+    <div class="tip">简单说：<strong>高品质 MM + 高成长目标宠物 + 高等级目标宠物</strong>，转出来的成长才高。</div>
+  </section>
+
+  <section id="fusion">
+    <h2>05 · 宠物融合和换营养剂</h2>
+    <h3>融合</h3>
+    <p>找融合助手，选两只宠物融合成一颗宠物蛋。蛋需要喂营养剂：</p>
+    <ul>
+      <li>每 <strong>1 小时</strong>喂一次，一共要喂 <strong>40 次</strong>。</li>
+      <li>大约 <strong>2.5 小时</strong>不喂会掉品质。</li>
+      <li>喂满 40 次后孵化。</li>
+      <li>想成长高：父母等级和成长尽量高，营养尽量喂满。</li>
+    </ul>
+    <h3>换营养剂</h3>
+    <p>到 <strong>融合宠研究中心（1997）</strong>，找四位提炼师：</p>
+    <table>
+      <thead><tr><th>提炼师</th><th>材料</th><th>换到</th><th>效果</th></tr></thead>
+      <tbody>
+        <tr><td>药粉提炼师</td><td>双星果</td><td>滋长的蓝药露</td><td>体力成长 +250</td></tr>
+        <tr><td>药丸提炼师</td><td>双星藻</td><td>能量的绿药露</td><td>耐久成长 +250</td></tr>
+        <tr><td>药汤提炼师</td><td>双星芽</td><td>强壮的红药露</td><td>攻击成长 +250</td></tr>
+        <tr><td>药丹提炼师</td><td>双星蕨</td><td>敏锐的黄药露</td><td>敏捷成长 +250</td></tr>
+      </tbody>
+    </table>
+    <p>每次换药需要：1 个对应五级材料 + 1000 石币。</p>
+    <ul>
+      <li>双星果：凯菈村（101～105 级怪）</li>
+      <li>双星藻：库塔伊洞窟 1 楼（126～130 级怪）</li>
+      <li>双星芽：帕拉火洞窟（126～130 级怪）</li>
+      <li>双星蕨：凯菈村（106～110 级怪）</li>
+      <li>也可以看家族商店有没有卖。</li>
+    </ul>
+    <h3>怎么喂</h3>
+    <ul>
+      <li>用 <strong>+250 的药露</strong>。</li>
+      <li>四种最好分散喂，比如每种各喂 10 个，不要 40 次全喂同一种。</li>
+      <li>每小时喂一次，40 次喂满。</li>
+      <li>两只 140 级高成长宠物 + 满营养，孵化后四项成长合计约 145。</li>
+    </ul>
+  </section>
+
+  <section id="suit">
+    <h2>06 · 装备最终怎么做成四系列装备</h2>
+    <p>最终目标是四系列装备：</p>
+    <ul>
+      <li><strong>褐那</strong>：防御高</li>
+      <li><strong>碧华</strong>：加血</li>
+      <li><strong>洛炎</strong>：攻击高</li>
+      <li><strong>温特</strong>：敏捷高</li>
+    </ul>
+    <p>部位包括：<strong>兜、铠、腰带、靴、手套</strong>。武器和盾不在这条系列兑换里。</p>
+    <h3>第一步：用铜矿做兜铠</h3>
+    <p>渔村 <strong>(61,69)</strong> 的「兜恺兑换」：</p>
+    <ol>
+      <li>铜矿 ×3 → 铜兜1 / 铜铠1</li>
+      <li>铜兜1 ×2 → 铜兜2</li>
+      <li>铜兜2 ×2 → 铜兜3</li>
+      <li>铜兜3 ×2 → 苍绿、湛蓝、岚黄、焰红 的兜1</li>
+      <li>四色兜/铠每一色继续 ×2 升到 2 阶，再 ×2 升到 3 阶</li>
+    </ol>
+    <p>一件四色 3 级兜或铠，大约要 <strong>96 个铜矿</strong>。</p>
+    <h3>第二步：四色 3 级换四系列 1 级</h3>
+    <p>渔村 <strong>(58,69)</strong> 的「套装兑换」NPC，现在已经改成多 TAB 面板：</p>
+    <ul>
+      <li>兜、铠、腰带、靴、手套五个 TAB。</li>
+      <li>用 <strong>苍绿、湛蓝、焰红、岚黄</strong> 的 <strong>3 级兜或铠任意 3 件</strong>，换 <strong>四系列装备 1 级</strong> 任意部位。</li>
+      <li>不收铜兜、铜铠；穿在身上的不算材料。</li>
+      <li>腰带、靴、手套直接从四系列 1 级开始。</li>
+      <li>兜、铠要先走完铜矿→四色 3 级的路线。</li>
+    </ul>
+    <h3>第三步：升级和换套</h3>
+    <ul>
+      <li>同部位、同阶 <strong>3 件</strong> → 下一阶 1 件。</li>
+      <li>同部位、同阶 <strong>1 件</strong> → 换成其他系列的同阶同部位。</li>
+      <li>最高升到 <strong>LV5</strong>。</li>
+    </ul>
+    <div class="warn">四系列装备升到 LV5 很肝：一件 LV5 需要 81 件同部位 1 级，慢慢攒。</div>
+  </section>
+
+  <section id="tower">
+    <h2>07 · 最后怎么刷楼</h2>
+    <p>刷楼是最终可以反复打的楼层挑战，主要刷技能罐头和高级合成装备。</p>
+    <h3>在哪刷</h3>
+    <p>渔村福利商店旁的 NPC：<strong>楼层挑战使者</strong>。</p>
+    <h3>怎么打</h3>
+    <ol>
+      <li>找楼层挑战使者确认进入。</li>
+      <li>一共 <strong>5 层</strong>，每层有守卫。</li>
+      <li>打赢每层守卫会自动传下一层。</li>
+      <li>打完第 5 层最终守卫，去找旁边的挑战奖励官领奖。</li>
+      <li>领完奖会被传回渔村。</li>
+      <li>想继续刷，再找楼层挑战使者重新开始。</li>
+    </ol>
+    <h3>规则</h3>
+    <ul>
+      <li>刷楼里<strong>不能逃跑</strong>。</li>
+      <li>不能快速战斗，必须正常看战斗过程。</li>
+      <li>不能带强力伴侣。</li>
+      <li>每轮只能领一次奖励。</li>
+      <li>可以组队，只有队长能带队进入。</li>
+    </ul>
+    <h3>奖励</h3>
+    <p>每轮随机给一份，主要看运气：</p>
+    <ul>
+      <li><strong>技能罐头</strong>：撕裂伤口1、撕裂伤口2、撕裂伤口3、狂暴攻击、憎恨、嗜血技3、雪地藏迹、浴血狂袭、MP攻击3、T五段攻击、T一击必杀改。</li>
+      <li><strong>合成装备10</strong>：合成头套10、牙套10、胸甲10、背甲10、爪套10、脚防具10、鳍护套10。</li>
+      <li>合成装备有概率带地、水、火、风属性版。</li>
+      <li>大部分时候给手环7宝箱，打开随机一件合成手环7。</li>
+    </ul>
+    <div class="tip">刷楼是最后长期玩的重点：<strong>装备越好、宠物越强、职业熟练度越高，刷得越快。</strong></div>
+  </section>
+
+  <footer>石器时代 8.0 新手手册 · 祝冒险顺利</footer>
+</main>
+</body>
+</html>
