@@ -617,7 +617,30 @@ func (w *World) npcEnemyDying(p, n *entity, members []*entity) {
 func (w *World) warpLegacyWinners(p, n *entity, members []*entity, floor, x, y int) {
 	tooth := toothGuardian(n)
 	var carried []*entity
-	if p.isLeader() && slices.Contains(members, p) && (tooth || darkCavePartyExit(n, floor, x, y)) {
+	// 刷楼守卫（40001..40010）：打赢后全队一起传到下一层/奖励官旁，不能把队员当成普通旧式传送逐人离队。
+	if n.floor >= 40001 && n.floor <= 40010 && p.party != nil {
+		leader := p
+		for _, m := range p.party.slots {
+			if m != nil && m.isLeader() {
+				leader = m
+				break
+			}
+		}
+		if leader != nil && leader.isLeader() {
+			carried = append(carried, leader)
+			for _, m := range leader.party.slots[1:] {
+				if m == nil {
+					continue
+				}
+				if m.floor != n.floor || m.fight != nil || w.players[m.id] != m {
+					carried = nil
+					break
+				}
+				carried = append(carried, m)
+			}
+		}
+	}
+	if len(carried) == 0 && p.isLeader() && slices.Contains(members, p) && (tooth || darkCavePartyExit(n, floor, x, y)) {
 		carried = append(carried, p)
 		for _, m := range p.party.slots[1:] {
 			if m == nil {
@@ -633,9 +656,9 @@ func (w *World) warpLegacyWinners(p, n *entity, members []*entity, floor, x, y i
 		}
 	}
 	if len(carried) > 0 {
-		w.warpTo(p, floor, x, y)
+		w.warpTo(carried[0], floor, x, y)
 		for _, m := range carried {
-			if m != p {
+			if m != carried[0] {
 				w.save(m)
 			}
 			if tooth {

@@ -425,7 +425,14 @@ const app: App = {
       const b = battle;
       // 戰鬥畫面物件註冊 leave 鉤子，保證在任何情境下切換離開戰鬥畫面皆會重置戰鬥狀態。
       if (!quick) app.go({
-        frame: (now) => { if (field) updatePalette(now, field.palette); b.frame(now); },
+        frame: (now) => {
+          if (field) updatePalette(now, field.palette);
+          b.frame(now);
+          // 战斗画面也保留聊天：右侧聊天记录图标、左下聊天栏、回车输入行
+          back.chatKeys();
+          back.chatDraw(true);
+          back.chatWindowDraw();
+        },
         leave: () => { if (battle === b) battle = null; },
       });
     });
@@ -782,6 +789,41 @@ class FieldScreen implements Screen {
   /** 开着的窗口数（开窗口 SE 202、关窗口 203 用） */
   openCount() { return this.menus.openCount() + (this.panel.etcOpen ? 1 : 0) + (this.chatWnd ? 1 : 0); }
 
+  /** 回车/Ctrl+R 打开聊天输入、Esc 关闭聊天记录窗（野外与战斗共用）。 */
+  chatKeys() {
+    if (this.input) return;
+    if (this.chatWnd && keyPressed.has("Escape") && !modal) { this.chatWnd = false; keyPressed.delete("Escape"); return; }
+    if (modal) return;
+    if (keyPressed.has("Enter")) this.openChatInput();
+    if (keyPressed.has("Ctrl+r") && lastTell) this.openChatInput(`/tell ${lastTell} `);
+  }
+
+  /** 画左下聊天栏、右侧聊天记录图标、下方输入行（战斗画面里 forceIcon 保证图标一直显示）。 */
+  chatDraw(forceIcon = false) {
+    const end = chatLog.length - chatScroll;
+    const lines = settings.chatLines > 0 && !this.chatWnd ? chatLog.slice(Math.max(0, end - settings.chatLines), end) : [];
+    lines.forEach((l, i) => ui.text(8, 548 - (lines.length - i) * 17, l.text, l.color));
+    if ((forceIcon || chatLog.length > 0) && !this.chatWnd && gem.chatFrame(ui, CHAT_POS[0], CHAT_POS[1], "chat-all")) { this.chatWnd = true; this.chatWndScroll = 0; }
+    if (ui.hovered("chat-all")) ui.bottomLine = "打开完整的聊天记录（最近 200 行）。";
+    // 聊天信息上拉 / 下拉 / 恢复（menu.cpp _SA_LIAOTIAN_ 的三个钮在 (785, 505 / 530 / 555)；原版的图 55260.. 不在资源里，用文字）
+    if (settings.chatLines > 0 && chatLog.length > settings.chatLines) {
+      if (ui.textButton(778, 498, "▲", FONT.WHITE, "chat-up") && chatScroll < chatLog.length - settings.chatLines) chatScroll++;
+      if (ui.textButton(778, 523, "▼", FONT.WHITE, "chat-down") && chatScroll > 0) chatScroll--;
+      if (chatScroll > 0 && ui.textButton(778, 548, "●", FONT.YELLOW, "chat-reset")) chatScroll = 0;
+      if (ui.hovered("chat-up")) ui.bottomLine = `聊天信息上拉，当前聊天信息位置 ${chatLog.length - chatScroll}`;
+      if (ui.hovered("chat-down")) ui.bottomLine = `聊天信息下拉，当前聊天信息位置 ${chatLog.length - chatScroll}`;
+      if (ui.hovered("chat-reset")) ui.bottomLine = "聊天信息正常显示";
+    }
+    if (this.input) {
+      ui.box(4, 550, 680, 574, "rgba(0,0,0,0.55)", true);
+      const inFamily = (familyStatus?.index ?? 0) > 0;
+      if (ui.textButton(8, 554, { near: "[附近]", party: "[队伍]", family: "[家族]", world: "[世界]", allserv: "[星球]" }[this.channel], FONT.YELLOW, "chan")) this.cycleChannel();
+      if (this.channel === "party" && !partyActive() || this.channel === "family" && !inFamily) this.channel = "near";
+    }
+  }
+
+  chatWindowDraw() { if (this.chatWnd) this.chatWindow(); }
+
   private chatWnd = false; private chatWndScroll = 0; // 完整聊天记录窗口：往前翻了几行
   /** 完整的聊天记录：(60, 40)..(740, 530) 的半透明窗口，最近 200 行，滚轮或右边的 ▲▼ 翻，Esc 或 ✕ 关 */
   private chatWindow() {
@@ -846,10 +888,8 @@ class FieldScreen implements Screen {
       // JOY_CTRL_T：交易（组队中不行；面向对方，服务端找面前的人）
       if (keyPressed.has("Ctrl+t") && !partyActive() && !this.menus.trade.open) app.net?.send({ t: "Trade", cmd: "request", slot: 0, amount: 0 });
     }
-    // 回车开关聊天输入（原版：聊天输入行在画面下方）
-    if (keyPressed.has("Enter") && !modal && !this.input) this.openChatInput();
-    // Ctrl+R：把上次密语的对象填进输入行（原版 chat.cpp 的 JOY_CTRL_R）
-    if (keyPressed.has("Ctrl+r") && !modal && !this.input && lastTell) this.openChatInput(`/tell ${lastTell} `);
+    // 回车开关聊天输入（原版：聊天输入行在画面下方）；Ctrl+R 回密语；野外与战斗共用
+    this.chatKeys();
     f.locked = this.menus.vendor.open && this.menus.vendor.mode === "buy"; // H5 改（从旧服同步）：只有看着别人的摊不能走；摆摊可以走动（摊位留在地上，招牌带在摊位实体上）
     f.wantDir = this.input || battle ? -1 : keyDir(); // 快速战斗中留在地图画面，但不能走
     this.encountFrame(f, now);
@@ -930,12 +970,8 @@ class FieldScreen implements Screen {
         lines.forEach((t, i) => ui.texts.push({ x, y: top + 2 + i * 16, text: t, color: l.color, align: "center" }));
       } else ui.texts.push({ x: l.x, y: l.y - 14, text: l.text, color: l.color, align: "center" });
     }
-    // 聊天栏：左下角最近几行（行数在系统 → 聊天设定里调）
-    const end = chatLog.length - chatScroll, lines = settings.chatLines > 0 && !this.chatWnd ? chatLog.slice(Math.max(0, end - settings.chatLines), end) : []; // 完整记录开着时不画（会叠在一起）
-    lines.forEach((l, i) => ui.text(8, 548 - (lines.length - i) * 17, l.text, l.color));
-    // 完整的聊天记录（额外新功能）：翻页钮上面的钮打开，列出最近 200 行
-    if (chatLog.length > 0 && !this.chatWnd && gem.chatFrame(ui, CHAT_POS[0], CHAT_POS[1], "chat-all")) { this.chatWnd = true; this.chatWndScroll = 0; }
-    if (ui.hovered("chat-all")) ui.bottomLine = "打开完整的聊天记录（最近 200 行）。";
+    // 聊天栏、右侧聊天记录图标、输入行（野外与战斗共用）
+    this.chatDraw();
     // 右侧竖排悬浮按钮：从上到下 原地遇敌、自动战斗、快速聊天（便捷传送已移到右上角按钮栏）
     // 自动遇敌（恶魔宝石）与自动战斗（投掷斧头）悬浮钮
     const encOn = this.autoEncount();
@@ -943,22 +979,6 @@ class FieldScreen implements Screen {
     if (ui.hovered("gem-enc")) ui.bottomLine = encOn ? "自动遇敌开着，点这里停止。" : "自动遇敌（恶魔宝石）：点这里开始原地遇敌。";
     if (gem.autoFrame(ui, FIELD_AUTO_POS[0], FIELD_AUTO_POS[1], settings.autoBattle || settings.quickBattle, "gem-auto")) this.menus.toggleAuto();
     if (ui.hovered("gem-auto")) ui.bottomLine = settings.autoBattle || settings.quickBattle ? "自动战斗开着（快速战斗在战斗设定里切换），点这里关闭自动战斗。" : "自动攻击模式（自动战斗）：点这里开启；快速战斗在战斗设定里切换。";
-    // 聊天信息上拉 / 下拉 / 恢复（menu.cpp _SA_LIAOTIAN_ 的三个钮在 (785, 505 / 530 / 555)；原版的图 55260.. 不在资源里，用文字）
-    if (settings.chatLines > 0 && chatLog.length > settings.chatLines) {
-      if (ui.textButton(778, 498, "▲", FONT.WHITE, "chat-up") && chatScroll < chatLog.length - settings.chatLines) chatScroll++;
-      if (ui.textButton(778, 523, "▼", FONT.WHITE, "chat-down") && chatScroll > 0) chatScroll--;
-      if (chatScroll > 0 && ui.textButton(778, 548, "●", FONT.YELLOW, "chat-reset")) chatScroll = 0;
-      if (ui.hovered("chat-up")) ui.bottomLine = `聊天信息上拉，当前聊天信息位置 ${chatLog.length - chatScroll}`;
-      if (ui.hovered("chat-down")) ui.bottomLine = `聊天信息下拉，当前聊天信息位置 ${chatLog.length - chatScroll}`;
-      if (ui.hovered("chat-reset")) ui.bottomLine = "聊天信息正常显示";
-    }
-    if (this.input) {
-      ui.box(4, 550, 680, 574, "rgba(0,0,0,0.55)", true);
-      // 频道：附近 → 队伍（组队时，CHAT_MODE）→ 家族（有家族时，TalkMode 3 的 /FM）→ 世界
-      const inFamily = (familyStatus?.index ?? 0) > 0;
-      if (ui.textButton(8, 554, { near: "[附近]", party: "[队伍]", family: "[家族]", world: "[世界]", allserv: "[星球]" }[this.channel], FONT.YELLOW, "chan")) this.cycleChannel();
-      if (this.channel === "party" && !partyActive() || this.channel === "family" && !inFamily) this.channel = "near";
-    }
     // 右上角：楼层名与坐标（原版的小地图位置）
     const s = f.self;
     if (s && !this.menus.items.open && !this.menus.mapOpen && !this.menus.actions.open && !this.menus.vendor.open) {
@@ -969,7 +989,7 @@ class FieldScreen implements Screen {
     ui.bottomLineY = 558; // 任务栏常驻在 576..600
     this.menus.frame();
     this.panel.frame(this.menus.rects);
-    if (this.chatWnd) this.chatWindow();
+    this.chatWindowDraw();
     wheel = 0;
     if (keyPressed.has("Ctrl+q") && !modal && !this.input) this.panel.toggleEtc(); // JOY_CTRL_Q：游戏设定
   }
