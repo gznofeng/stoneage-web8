@@ -24,8 +24,9 @@ import (
 //   dieact:0 打赢后消失 time 秒（预设 120）；dieact:1 打赢后传送（NEWNPCENEMY 的按 OVER 各段的 FREE 条件选 WARP）
 //   enemylev      非 gym 模式强制所有敌人成这个等级（刷楼按层递增强制等级；不能叫 gymlev，npcArgNum 是子串比对）
 //   statrate      非 gym 模式按百分比缩放敌人的 HP/攻/防/敏（默认 100 不缩；刷楼用 60 把怪物属性缩到 60%）
-//   atkrate       在 statrate 之后再按百分比缩放攻击（默认为 100；刷楼用 200 把攻击改成 2 倍）
-//   quickrate     在 statrate 之后再按百分比缩放敏捷（默认为 100；刷楼用 70 把敏捷改成 0.7 倍）
+//   atkrate       以未缩放的攻击为 100% 重定攻击（覆盖 statrate 的攻击部分；默认 100）
+//   quickrate     以未缩放的敏捷为 100% 重定敏捷（覆盖 statrate 的敏捷部分；默认 100）
+//                 刷楼用 statrate:60 + atkrate:200 + quickrate:70 → 攻 200%、敏 70%、HP/防 60%
 //   towerclear:1  打赢后把参战者记成刷楼通关（可去 5F 奖励官处领奖）
 //
 // 打赢后 endmsg 与 additem 给打完时还在场的每个玩家（原版 NPC_NPCEnemy_Dying 跑 Side[0] 的 5 格），steal 只对发起者。旧式传送逐人解队，牙洞护送和漆黑队伍另见下文。
@@ -411,6 +412,7 @@ func (w *World) npcEnemies(arg string) []*battle.Fighter {
 	for i, s := range specs {
 		s.DropRate = w.Rules.DropRate
 		out[i] = battle.NewEnemy(s, battle.EnemySlot(i), bd.Skills, w.rnd)
+		baseAtk, baseQuick := out[i].Atk, out[i].Quick
 		if rate != 100 { // 刷楼按 statrate% 缩放属性（等级/形象不变）
 			out[i].MaxHP = out[i].MaxHP * rate / 100
 			out[i].HP = out[i].HP * rate / 100
@@ -418,11 +420,11 @@ func (w *World) npcEnemies(arg string) []*battle.Fighter {
 			out[i].Def = out[i].Def * rate / 100
 			out[i].Quick = out[i].Quick * rate / 100
 		}
-		if atkRate != 100 { // 刷楼攻击再乘 atkrate%
-			out[i].Atk = out[i].Atk * atkRate / 100
+		if atkRate != 100 { // 刷楼攻击以未缩放基础值×atkrate%（覆盖 statrate 的攻击部分）
+			out[i].Atk = baseAtk * atkRate / 100
 		}
-		if quickRate != 100 { // 刷楼敏捷再乘 quickrate%
-			out[i].Quick = out[i].Quick * quickRate / 100
+		if quickRate != 100 { // 刷楼敏捷以未缩放基础值×quickrate%（覆盖 statrate 的敏捷部分）
+			out[i].Quick = baseQuick * quickRate / 100
 		}
 		if forced > 0 {
 			continue // 强制等级的模式用敌人自己的形象与技能，不做道场的随机外形/武器

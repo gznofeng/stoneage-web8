@@ -6,7 +6,7 @@ import (
 	"sa/server/internal/battle"
 )
 
-// 刷楼守卫脚本里的 enemylev / statrate / atkrate / quickrate 要生效：每层强制等级、属性按 60% 缩放，攻击再 ×2、敏捷再 ×0.7；普通 NPC 不受影响。
+// 刷楼守卫脚本里的 enemylev / statrate / atkrate / quickrate 要生效：每层强制等级、HP/防按 60% 缩放，攻击按基础值 ×2、敏捷按基础值 ×0.7；普通 NPC 不受影响。
 func TestTowerGuardEnemyScaling(t *testing.T) {
 	w, _, _ := setup(t)
 	for fl, wantLevel := range map[int]int{40001: 120, 40002: 128, 40003: 135, 40004: 140, 40005: 145} {
@@ -32,15 +32,15 @@ func TestTowerGuardEnemyScaling(t *testing.T) {
 			}
 		}
 	}
-	// 5485 邪兽朱雀：120 级 + 60% 缩放，再攻击 ×2、敏捷 ×0.7。
+	// 5485 邪兽朱雀：120 级 HP/防 60% 缩放，攻击按基础值 ×2、敏捷按基础值 ×0.7。
 	var scaled *battle.Fighter
 	w.Do(func() {
 		if fs := w.npcEnemies("enemylev:120|statrate:60|atkrate:200|quickrate:70|enemyno:5485"); len(fs) == 1 {
 			scaled = fs[0]
 		}
 	})
-	if scaled == nil || scaled.Level != 120 || scaled.Atk < 404 || scaled.Atk > 566 || scaled.Def < 811 || scaled.Def > 893 || scaled.Quick < 147 || scaled.Quick > 210 {
-		t.Errorf("邪兽朱雀 120 级 60%% 缩放 + 攻击×2/敏捷×0.7 异常：%+v", scaled)
+	if scaled == nil || scaled.Level != 120 || scaled.Atk < 674 || scaled.Atk > 946 || scaled.Def < 811 || scaled.Def > 893 || scaled.Quick < 245 || scaled.Quick > 350 {
+		t.Errorf("邪兽朱雀 120 级 HP/防 60%% + 攻击 200%%/敏捷 70%% 异常：%+v", scaled)
 	}
 	var full *battle.Fighter
 	w.Do(func() {
