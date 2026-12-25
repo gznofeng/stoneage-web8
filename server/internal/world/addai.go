@@ -3,6 +3,7 @@ package world
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"sa/server/internal/battle"
@@ -35,6 +36,8 @@ type addAITrial struct {
 	phase       int
 	initialDone bool
 	transDone   bool
+	born        int64 // 创建时刻（/removeai 按出生顺序删除）
+	seq         int   // 同一时刻的顺序
 }
 
 func addAITrialProfile(e *entity) bool {
@@ -93,6 +96,59 @@ func (w *World) addAITrialPlayers(gm *entity, n int) string {
 	return fmt.Sprintf("已添加 %d 位模拟玩家（/addai），可在渔村看到", created)
 }
 
+// removeAITrialPlayers 由 GM /removeai N 调用：按出生顺序从最早到最近删除 N 位 /addai 模拟玩家，
+// 同时让实体离线、清掉 profile 存档。只处理带 addai 状态的模拟玩家，不动正常 AI 居民。
+func (w *World) removeAITrialPlayers(n int) string {
+	if n < 1 {
+		return "用法：/removeai 数量（1..1000）"
+	}
+	if w.aiActors == nil {
+		return "当前没有在线 AI 玩家"
+	}
+	var list []*aiActorProfile
+	for _, p := range w.aiActors.profiles {
+		if p.addai != nil {
+			list = append(list, p)
+		}
+	}
+	if len(list) == 0 {
+		return "当前没有 /addai 生成的模拟玩家"
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].addai.born != list[j].addai.born {
+			return list[i].addai.born < list[j].addai.born
+		}
+		return list[i].addai.seq < list[j].addai.seq
+	})
+	if n > len(list) {
+		n = len(list)
+	}
+	removed := 0
+	for _, p := range list[:n] {
+		p.retiring = true // 防止离场过程中再排队保存
+		w.saveMu.Lock()
+		delete(w.saveLatest, p.key) // 丢掉之前排队的存档，免得删除后又被写回
+		w.saveMu.Unlock()
+		if p.entity != nil {
+			w.removeAIActor(p)
+		}
+		w.saveMu.Lock()
+		delete(w.saveLatest, p.key)
+		w.saveMu.Unlock()
+		if err := w.db.DeleteAIProfile(context.Background(), p.key); err != nil {
+			w.log.Warn("删除模拟玩家存档失败", "key", p.key, "err", err)
+		}
+		for i, x := range w.aiActors.profiles {
+			if x == p {
+				w.aiActors.profiles = append(w.aiActors.profiles[:i], w.aiActors.profiles[i+1:]...)
+				break
+			}
+		}
+		removed++
+	}
+	return fmt.Sprintf("已删除 %d 位模拟玩家并下线（剩余 %d 位）", removed, len(list)-removed)
+}
+
 func (w *World) newAddAITrialProfile(gm *entity, line, ord int) *aiActorProfile {
 	bd := w.game.Battle
 	if bd == nil {
@@ -110,9 +166,14 @@ func (w *World) newAddAITrialProfile(gm *entity, line, ord int) *aiActorProfile 
 		}
 	}
 	key := fmt.Sprintf("ai-player:v1:%d:addai-%d", line, id)
-	name := w.newAIName(nil)
+	name := "模拟玩家·AI"
+	if ord > 0 {
+		name = fmt.Sprintf("模拟玩家%d·AI", ord+1)
+	}
+	w.addaiSeq++
 	p := &aiActorProfile{key: key, role: "模拟玩家", starterPet: addAIStarterPet, residentSlot: ord % MaxAIResidents,
-		resident: newAIResident(ord % MaxAIResidents), petCareInitialized: true, addai: &addAITrial{phase: addAIPhaseBox}}
+		resident: newAIResident(ord % MaxAIResidents), petCareInitialized: true,
+		addai: &addAITrial{phase: addAIPhaseBox, born: w.now().UnixNano(), seq: w.addaiSeq}}
 	p.resident.circuit = w.fishingResidentCircuit()
 	p.resident.disposition = newResidentDisposition(key)
 	sprite := 100000
@@ -260,12 +321,10 @@ func addAITrialDestination(level int) string {
 		return "lv.wubr1" // 五兄弟洞窟 1 楼入口（45～60）
 	case level < 63:
 		return "lv.caishi" // 吉鲁采石场（55～61）
-	case level < 80:
-		return "lv.fengcheng" // 亚伊欧城区（65～75，练到 80）
-	case level < 95:
-		return "lv.kuang" // 北吉鲁矿山（约 80）
+	case level < 90:
+		return "lv.fengcheng" // 亚伊欧城区（65～75，稳妥练到 90）
 	default:
-		return "lv.bola" // 五十年前的波拉岛（95～120）
+		return "lv.bola" // 五十年前的波拉岛（90～120）
 	}
 }
 
@@ -282,7 +341,23 @@ func (w *World) addAITrialBattleCommands(e *entity) {
 			target = f.Slot
 		}
 	}
+	maxEnemy := 0
+	for _, f := range ft.b.F {
+		if f.Alive() && f.Enemy() && f.Level > maxEnemy {
+			maxEnemy = f.Level
+		}
+	}
 	if target < 0 {
+		return
+	}
+	if maxEnemy > e.char.Level+10 {
+		// 便捷传送的高等级点（波拉岛）混有 140 级怪；遇到比人物高 10 级以上的就逃跑，避免被压级。
+		if player.Alive() && ft.cmd == nil {
+			ft.cmd = &battle.Command{Kind: battle.Escape, Target: -1}
+		}
+		if pet := ft.b.F[ft.slot+5]; ft.pet >= 0 && pet.Alive() && ft.petCmd == nil {
+			ft.petCmd = &battle.Command{Kind: battle.Guard, Target: -1}
+		}
 		return
 	}
 	if player.Alive() && ft.cmd == nil {

@@ -1,6 +1,7 @@
 package world
 
 import (
+	"context"
 	"testing"
 
 	"sa/server/internal/data"
@@ -27,6 +28,9 @@ func TestAddAITrialStartsAndRebirths(t *testing.T) {
 			t.Fatalf("没有在线模拟玩家：%s", msg)
 		}
 		e := p.entity
+		if e.fs&fsParty == 0 {
+			t.Error("模拟玩家应默认打开组队")
+		}
 		for i := 0; i < 4; i++ {
 			w.stepAIResident(e)
 		}
@@ -71,6 +75,62 @@ func TestAddAITrialStartsAndRebirths(t *testing.T) {
 		}
 		if !p.addai.transDone {
 			t.Error("脚本未记录转生完成")
+		}
+	})
+}
+
+func TestAddAITrialRemoveOldest(t *testing.T) {
+	w, _, _ := setup(t)
+	keys := make([]string, 3)
+	ids := make([]int, 3)
+	w.Do(func() {
+		w.addAITrialPlayers(nil, 3)
+		n := 0
+		for _, p := range w.aiActors.profiles {
+			if p.addai == nil || p.entity == nil {
+				continue
+			}
+			if p.entity.fs&fsParty == 0 {
+				t.Error("模拟玩家应默认打开组队")
+			}
+			if n < 3 {
+				keys[n] = p.key
+				ids[n] = p.entity.id
+			}
+			n++
+		}
+		if n != 3 {
+			t.Fatalf("应有 3 位模拟玩家：%d", n)
+		}
+	})
+	remaining := 0
+	w.Do(func() {
+		msg := w.removeAITrialPlayers(2)
+		t.Log(msg)
+		for _, p := range w.aiActors.profiles {
+			if p.addai != nil {
+				remaining++
+				if p.key != keys[2] {
+					t.Errorf("应保留最新的模拟玩家，实际保留 %s", p.key)
+				}
+				if p.entity == nil {
+					t.Error("最新的模拟玩家被下线了")
+				}
+			}
+		}
+		if remaining != 1 {
+			t.Fatalf("应剩 1 位模拟玩家：%d", remaining)
+		}
+		for i := 0; i < 2; i++ {
+			if _, ok := w.players[ids[i]]; ok {
+				t.Errorf("最早的模拟玩家应已下线：id=%d", ids[i])
+			}
+			if v, _ := w.db.GetKV(context.Background(), keys[i]); v != "" {
+				t.Errorf("最早的模拟玩家存档应删除：%s", keys[i])
+			}
+		}
+		if v, _ := w.db.GetKV(context.Background(), keys[2]); v == "" {
+			t.Error("最新模拟玩家的存档不应删除")
 		}
 	})
 }

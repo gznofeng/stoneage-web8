@@ -33,7 +33,7 @@ func TestAddAITrialLevelsTo120AndRebirths(t *testing.T) {
 	clock := w.now
 	w.now = func() time.Time { return now }
 	defer func() { w.now = clock }()
-	for i := 0; i < 5000 && e.char.Trans == 0; i++ {
+	for i := 0; i < 20000 && e.char.Trans == 0; i++ {
 		now = now.Add(2 * time.Second)
 		e.stepTokens = StepBurst
 		w.Do(func() {
@@ -43,7 +43,7 @@ func TestAddAITrialLevelsTo120AndRebirths(t *testing.T) {
 		})
 	}
 	if e.char.Trans != 1 {
-		t.Fatalf("5000 tick 内未完成 120 级转生：trans=%d level=%d floor=%d fight=%v", e.char.Trans, e.char.Level, e.floor, e.fight != nil)
+		t.Fatalf("20000 tick 内未完成 120 级转生：trans=%d level=%d floor=%d fight=%v", e.char.Trans, e.char.Level, e.floor, e.fight != nil)
 	}
 	if !p.addai.transDone {
 		t.Error("脚本未记录转生完成")

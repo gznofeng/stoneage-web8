@@ -198,28 +198,28 @@ type aiActorTemplate struct {
 }
 
 var aiActorTemplates = []aiActorTemplate{
-	{"sprout", "小仓鼠", "新手向导", 1, 1, false},
-	{"fern", "抹茶兔", "护卫", 5, 2, false},
-	{"shore", "椰子水獭", "随队医护", 12, 3, true},
-	{"flint", "焦糖狐狸", "前锋", 24, 4, false},
-	{"reef", "布丁猫", "渔村练级者", 1, 1, false},
-	{"tide", "奶茶企鹅", "渔村行旅医护", 3, 2, true},
-	{"shell", "小海豹", "渔村拾贝人", 2, 3, false},
-	{"seabreeze", "吹风海豹", "渔村练级者", 4, 4, false},
-	{"float", "布丁鸭", "渔村行旅医护", 3, 1, true},
-	{"shoal", "小企鹅", "渔村练级者", 1, 2, false},
-	{"sail", "纸杯蛋糕", "渔村见习航手", 2, 1, false},
-	{"sandbar", "麻薯兔", "渔村练级者", 5, 4, false},
-	{"rope", "小松鼠", "渔村练级者", 2, 2, false},
-	{"reed", "青柠鸭", "渔村行旅医护", 3, 3, true},
-	{"cloud", "云朵羊", "渔村练级者", 3, 4, false},
-	{"moon", "月光兔", "渔村练级者", 2, 1, false},
-	{"farshore", "海盐饼干", "渔村练级者", 4, 2, false},
-	{"light", "草莓熊", "渔村行旅医护", 4, 3, true},
-	{"brine", "牛奶猪", "渔村练级者", 1, 1, false},
-	{"anchor", "年糕猪", "渔村练级者", 5, 4, false},
-	{"samugir-maple", "枫糖布丁", "萨姆吉尔练级者", 2, 1, false},
-	{"samugir-wood", "抹茶猫", "萨姆吉尔行旅医护", 4, 2, true},
+	{"sprout", "石芽·AI", "新手向导", 1, 1, false},
+	{"fern", "青蕨·AI", "护卫", 5, 2, false},
+	{"shore", "听潮·AI", "随队医护", 12, 3, true},
+	{"flint", "火石·AI", "前锋", 24, 4, false},
+	{"reef", "礁芽·AI", "渔村练级者", 1, 1, false},
+	{"tide", "汐禾·AI", "渔村行旅医护", 3, 2, true},
+	{"shell", "拾贝·AI", "渔村拾贝人", 2, 3, false},
+	{"seabreeze", "海风·AI", "渔村练级者", 4, 4, false},
+	{"float", "浮子·AI", "渔村行旅医护", 3, 1, true},
+	{"shoal", "浅滩·AI", "渔村练级者", 1, 2, false},
+	{"sail", "纸帆·AI", "渔村见习航手", 2, 1, false},
+	{"sandbar", "沙洲·AI", "渔村练级者", 5, 4, false},
+	{"rope", "小索·AI", "渔村练级者", 2, 2, false},
+	{"reed", "苇青·AI", "渔村行旅医护", 3, 3, true},
+	{"cloud", "潮云·AI", "渔村练级者", 3, 4, false},
+	{"moon", "湾月·AI", "渔村练级者", 2, 1, false},
+	{"farshore", "远岸·AI", "渔村练级者", 4, 2, false},
+	{"light", "岸灯·AI", "渔村行旅医护", 4, 3, true},
+	{"brine", "盐花·AI", "渔村练级者", 1, 1, false},
+	{"anchor", "铁锚·AI", "渔村练级者", 5, 4, false},
+	{"samugir-maple", "枫梢·AI", "萨姆吉尔练级者", 2, 1, false},
+	{"samugir-wood", "青木·AI", "萨姆吉尔行旅医护", 4, 2, true},
 }
 
 const (
@@ -498,8 +498,6 @@ func (w *World) loadAIActors(ctx context.Context, line, residents int, unified b
 			p.char.ID = int64(id)
 			if p.char.Name == "" {
 				p.char.Name = template.name
-			} else if cleaned := cleanAIResidentName(p.char.Name, template.key); cleaned != p.char.Name {
-				p.char.Name = cleaned
 			}
 		}
 		bag := w.loginPets(p.char.Pets)
@@ -761,7 +759,7 @@ func (w *World) placeAIActor(p *aiActorProfile, floor, x, y int) *entity {
 	e := &entity{aiActor: p, id: id, kind: "player", name: c.Name, sprite: c.Sprite,
 		floor: floor, x: x, y: y, dir: c.Dir, client: nopClient{}, char: c, visible: map[int]bool{},
 		inv: parseInventory(c.Items), pets: w.loginPets(c.Pets), magic: parseMagic(c.Magic),
-		addExp: parseAddExp(c.AddExp), book: parseAddressBook(c.AddressBook), fs: fsTell | fsTrade,
+		addExp: parseAddExp(c.AddExp), book: parseAddressBook(c.AddressBook), fs: fsTell | fsTrade | fsParty,
 		fmc: parseFmChar(c.Family), stepTokens: StepBurst}
 	if r := p.resident; r != nil {
 		// Roster wake-up reuses the profile but loginPets replaced both pets.

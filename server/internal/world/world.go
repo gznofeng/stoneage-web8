@@ -180,6 +180,7 @@ func transNameColor(trans int) int {
 
 type World struct {
 	line                 int
+	addaiSeq             int
 	rideRoster           []data.RideEntry
 	playerRoutes         aiRouteSearch
 	learnedRoutes        map[string]learnedAssistRoute

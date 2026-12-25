@@ -148,6 +148,7 @@ type Store interface {
 	CommitPetBags(ctx context.Context, chars map[int64]string, kv map[string]string, markerKey, markerValue string) error
 	PutKV(ctx context.Context, key, value string) error
 	PutAIProfile(ctx context.Context, key, value string) error
+	DeleteAIProfile(ctx context.Context, key string) error
 	CommitAITrade(ctx context.Context, charID int64, gold int, items, pets, profileKey, profile string) error
 	CommitCommissionTrade(ctx context.Context, orderID, charID int64, gold int, items, pets, profileKey, profile string) error
 	CommitResidentExchange(ctx context.Context, firstKey, first, secondKey, second string) error
@@ -747,6 +748,22 @@ func (s *sqliteStore) PutAIProfile(ctx context.Context, key, value string) error
 	}
 	defer tx.Rollback()
 	if err := putAIProfile(ctx, tx, key, value); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// DeleteAIProfile 删除 /addai 模拟玩家的存档、行为历史（不触及其他 AI 居民）。
+func (s *sqliteStore) DeleteAIProfile(ctx context.Context, key string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ai_resident_history WHERE profile = ?`, key); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM kv WHERE key = ?`, key); err != nil {
 		return err
 	}
 	return tx.Commit()
