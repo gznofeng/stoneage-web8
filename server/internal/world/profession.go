@@ -96,18 +96,6 @@ func spendStatPoint(p *entity, stat int) bool {
 	return true
 }
 
-// clampProfessionDexCaps 把旧存档中超过新上限的白狼/法师敏捷降回 200，并把多出的点数退回可分配点。
-// 猎人仍是 400 敏捷上限，不受影响。
-func clampProfessionDexCaps(c *store.Character) bool {
-	if c == nil || (c.Profession != professionFighter && c.Profession != professionWizard) || c.Dex <= 200 {
-		return false
-	}
-	c.Points += c.Dex - 200
-	c.Dex = 200
-	c.HP = -1
-	return true
-}
-
 func rawToughness(c *store.Character) int {
 	return c.Tgh*100 + c.ToughRemainder
 }

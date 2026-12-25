@@ -513,7 +513,6 @@ func (w *World) Enter(c store.Character, cl Client) {
 		e := &entity{id: int(c.ID), kind: "player", name: c.Name, sprite: c.Sprite, floor: c.Floor, x: c.X, y: c.Y,
 			dir: c.Dir, client: cl, char: c, visible: map[int]bool{}, stepTokens: StepBurst}
 		statTopUp := w.topUpFiveTrans140(&e.char)
-		dexClamped := clampProfessionDexCaps(&e.char)
 		w.players[e.id] = e
 		w.residentHumanArrived()
 		w.setLuck(e)
@@ -523,7 +522,7 @@ func (w *World) Enter(c store.Character, cl Client) {
 		}
 		e.inv = parseInventory(c.Items)
 		w.unequipProfession(e)
-		if migrateProfessionSkills(e) || dexClamped {
+		if migrateProfessionSkills(e) {
 			_, limit := w.maxHPMP(e)
 			e.char.MP = min(e.char.MP, limit)
 			w.saveProgress(e)
