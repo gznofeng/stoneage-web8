@@ -43,7 +43,7 @@ func TestGMResidentRenameKeepsProfileAcrossReload(t *testing.T) {
 		t.Fatal(loadErr)
 	}
 	w.GmCommand(int(guest.ID), "/residentname "+original+" 访客")
-	w.GmCommand(int(gm.ID), "/residentname "+original+" 汐禾")
+	w.GmCommand(int(gm.ID), "/residentname "+original+" 奶茶企鹅")
 	w.Do(func() {
 		if w.players[residentID].name != original {
 			t.Error("unauthorized or duplicate rename changed the resident")
