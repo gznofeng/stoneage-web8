@@ -166,10 +166,8 @@ func (w *World) newAddAITrialProfile(gm *entity, line, ord int) *aiActorProfile 
 		}
 	}
 	key := fmt.Sprintf("ai-player:v1:%d:addai-%d", line, id)
-	name := "模拟玩家·AI"
-	if ord > 0 {
-		name = fmt.Sprintf("模拟玩家%d·AI", ord+1)
-	}
+	// 用模拟玩家的自然名字生成器（与 AI 居民一致，不显示「模拟玩家·AI」）
+	name := w.newAIName(nil)
 	w.addaiSeq++
 	p := &aiActorProfile{key: key, role: "模拟玩家", starterPet: addAIStarterPet, residentSlot: ord % MaxAIResidents,
 		resident: newAIResident(ord % MaxAIResidents), petCareInitialized: true,

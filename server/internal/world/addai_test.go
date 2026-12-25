@@ -2,6 +2,7 @@ package world
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"sa/server/internal/data"
@@ -28,6 +29,9 @@ func TestAddAITrialStartsAndRebirths(t *testing.T) {
 			t.Fatalf("没有在线模拟玩家：%s", msg)
 		}
 		e := p.entity
+		if strings.HasPrefix(e.name, "模拟玩家") || strings.HasSuffix(e.name, "·AI") {
+			t.Errorf("模拟玩家应使用自然名字，不应带 模拟玩家/·AI：%q", e.name)
+		}
 		if e.fs&fsParty == 0 {
 			t.Error("模拟玩家应默认打开组队")
 		}
