@@ -358,6 +358,9 @@ func (w *World) startAIResident(p *aiActorProfile) {
 }
 
 func (w *World) stepAIResident(e *entity) {
+	if w.stepAddAITrial(e) {
+		return
+	}
 	w.expireResidentSupplyExperience(e)
 	p, r := e.aiActor, e.aiActor.resident
 	// An intervening controller also consumes the chance to resume on arrival.

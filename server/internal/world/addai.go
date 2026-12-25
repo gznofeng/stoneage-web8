@@ -1,0 +1,359 @@
+package world
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"sa/server/internal/battle"
+	"sa/server/internal/data"
+	"sa/server/internal/store"
+)
+
+// GM /addai 的试验模拟玩家。
+//
+// 出生后按 game.html 的新手路线：使用黑蛙骑套礼包（32807）取得里昂蛙与骑宠证，
+// 学骑证并骑上一只黑蛙，另一只黑蛙设为出战，使用新手豆（26143，11 倍经验 1000 小时），
+// 之后交给普通居民的训练/移动 AI 从 1 级练到 120 级，最后传送到精灵王房间对话转生。
+// 这是玩家要求的试验脚本；后续若要长期保留，可把状态放进存档/独立脚本库。
+const (
+	addAIStarterPet  = 1624  // 里昂蛙（黑蛙）的敌人编号（宝箱参数）
+	addAIStarterTemp = 791   // 里昂蛙的模板编号
+	addAIBoxItem     = 32807 // 黑蛙骑套礼包
+	addAICertItem    = 32806 // 里昂蛙骑宠证
+	addAIExpItem     = 26143 // 新手豆
+
+	addAIPhaseBox = iota
+	addAIPhaseCert
+	addAIPhaseMount
+	addAIPhaseBean
+	addAIPhaseTrain
+	addAIPhaseRebirth
+)
+
+type addAITrial struct {
+	phase       int
+	initialDone bool
+	transDone   bool
+}
+
+func addAITrialProfile(e *entity) bool {
+	return e != nil && e.aiActor != nil && e.aiActor.addai != nil
+}
+
+func addAITrialKey(key string) bool {
+	return strings.HasPrefix(key, "ai-player:v1:") && strings.Contains(key, ":addai-")
+}
+
+func findBagItem(e *entity, id int) (int, *Item) {
+	if e == nil || e.inv == nil {
+		return -1, nil
+	}
+	for slot := data.EquipSlots; slot < data.ItemSlots; slot++ {
+		if it := e.inv[slot]; it != nil && it.ID == id {
+			return slot, it
+		}
+	}
+	return -1, nil
+}
+
+// addAITrialPlayers 由 GM /addai N 调用：创建 N 位在线模拟玩家。
+func (w *World) addAITrialPlayers(gm *entity, n int) string {
+	if n < 1 {
+		return "用法：/addai 数量（1..8）"
+	}
+	if n > 8 {
+		n = 8
+	}
+	line := 1
+	if w.aiActors != nil {
+		line = w.aiActors.line
+	}
+	if w.aiActors == nil {
+		if err := w.LoadAIActors(context.Background(), line, 0); err != nil {
+			return "创建模拟玩家失败：" + err.Error()
+		}
+	}
+	w.EnableAIResidentExpeditions()
+	w.EnableFixedResidentLevelingCampaign()
+	created := 0
+	for i := 0; i < n; i++ {
+		p := w.newAddAITrialProfile(gm, line, i)
+		if p == nil {
+			continue
+		}
+		w.aiActors.profiles = append(w.aiActors.profiles, p)
+		if e := w.spawnAIActor(p, &entity{floor: 2000, x: 69, y: 67}, 3); e != nil {
+			created++
+		}
+	}
+	if created == 0 {
+		return "没有创建出模拟玩家（出生点附近没有空位）"
+	}
+	return fmt.Sprintf("已添加 %d 位模拟玩家（/addai），可在渔村看到", created)
+}
+
+func (w *World) newAddAITrialProfile(gm *entity, line, ord int) *aiActorProfile {
+	bd := w.game.Battle
+	if bd == nil {
+		return nil
+	}
+	enemy := bd.Enemies[addAIStarterPet]
+	if enemy == nil || bd.Temps[enemy.TempNo] == nil {
+		return nil
+	}
+	var id int64
+	for {
+		id = int64(aiActorIDBase + 6000000 + line*10000 + int(w.now().UnixNano()%10000) + ord)
+		if w.players[int(id)] == nil {
+			break
+		}
+	}
+	key := fmt.Sprintf("ai-player:v1:%d:addai-%d", line, id)
+	name := "模拟玩家·AI"
+	if ord > 0 {
+		name = fmt.Sprintf("模拟玩家%d·AI", ord+1)
+	}
+	p := &aiActorProfile{key: key, role: "模拟玩家", starterPet: addAIStarterPet, residentSlot: ord % MaxAIResidents,
+		resident: newAIResident(ord % MaxAIResidents), petCareInitialized: true, addai: &addAITrial{phase: addAIPhaseBox}}
+	p.resident.circuit = w.fishingResidentCircuit()
+	p.resident.disposition = newResidentDisposition(key)
+	sprite := 100000
+	if len(data.PlayerSprites) > 0 {
+		sprite = data.PlayerSprites[ord%len(data.PlayerSprites)]
+	}
+	c := store.Character{ID: id, Name: name, Sprite: sprite, Hometown: 1, SavePoints: 1 << 1,
+		Level: 1, Vital: 8, Str: 8, Tgh: 7, Dex: 7, Earth: 10, Charm: data.InitialCharm,
+		Gold: 10000, HP: -1, MP: -1, Elder: 1, Floor: 2000, X: 69, Y: 67, Dir: 4}
+	inv := &inventory{}
+	if def := w.game.Items[0]; def != nil { // 小斧头：按攻略先把武器穿上
+		inv[data.SlotArm] = w.newItem(def)
+	}
+	if def := w.game.Items[addAIBoxItem]; def != nil {
+		w.addItem(inv, w.newItem(def))
+	}
+	if def := w.game.Items[addAIExpItem]; def != nil {
+		w.addItem(inv, w.newItem(def))
+	}
+	c.Items = inv.String()
+	petBag := parsePets("")
+	fighter := battle.NewEnemy(battle.EnemySpec{Enemy: enemy, Temp: bd.Temps[enemy.TempNo], Level: 1}, battle.EnemySlot(0), bd.Skills, w.rnd)
+	pet := petFromFighter(fighter, id)
+	pet.Owner = id
+	pet.VariableAI = battle.MaxVariableAI
+	pet.HP = w.petMaxHP(pet)
+	petBag.Pets[0] = pet
+	petBag.Battle = 0
+	p.char = c
+	w.initializeAIActorPetCare(p, petBag, false)
+	p.petCareInitialized = true
+	chooseAIActorBattlePet(petBag, true, &p.char)
+	p.char.Pets = petBag.String()
+	_ = gm
+	return p
+}
+
+// stepAddAITrial 在 stepAIResident 最前面调用。初始动作每 tick 做一步；初始完成后返回 false 交给普通居民 AI 训练。
+// 5 转 / 120 级时由这里直接送到精灵王房间并完成原生转生对话。
+func (w *World) stepAddAITrial(e *entity) bool {
+	if !addAITrialProfile(e) {
+		return false
+	}
+	st := e.aiActor.addai
+	if e.fight != nil {
+		return true // 战斗中不传送/不做新手动作
+	}
+	if st.transDone {
+		return true // 试验脚本到此完成，留在精灵王房间
+	}
+	if !st.initialDone {
+		switch st.phase {
+		case addAIPhaseBox:
+			if slot, it := findBagItem(e, addAIBoxItem); it != nil {
+				w.frogPetBox(e, slot, w.game.Items[addAIBoxItem])
+				w.recordAIProfile(e.aiActor, "新手", "使用黑蛙骑套礼包")
+			}
+			st.phase++
+			return true
+		case addAIPhaseCert:
+			if slot, _ := findBagItem(e, addAICertItem); slot >= 0 {
+				w.learnRideItem(e, slot, w.game.Items[addAICertItem])
+				w.recordAIProfile(e.aiActor, "新手", "学习里昂蛙骑乘")
+			}
+			st.phase++
+			return true
+		case addAIPhaseMount:
+			frogs := []int{}
+			for i, pet := range e.pets.Pets {
+				if pet != nil && pet.TempNo == addAIStarterTemp {
+					frogs = append(frogs, i)
+				}
+			}
+			if len(frogs) >= 2 {
+				ride, fight := frogs[0], frogs[1]
+				if w.rideInfo(e, e.pets.Pets[ride]) == "ok" {
+					w.setMountedPet(e, ride)
+					e.pets.Battle = fight
+					e.pets.Standby &^= 1 << fight
+					w.petsChanged(e)
+					w.recordAIProfile(e.aiActor, "新手", fmt.Sprintf("骑上黑蛙（格位%d），另一只黑蛙（格位%d）设为战宠", ride+1, fight+1))
+					st.phase++
+				}
+			} else if len(frogs) == 1 {
+				st.phase++
+			}
+			return true
+		case addAIPhaseBean:
+			if slot, _ := findBagItem(e, addAIExpItem); slot >= 0 {
+				w.useAddExp(e, slot, w.game.Items[addAIExpItem], nil)
+				w.recordAIProfile(e.aiActor, "新手", "使用新手豆（11倍经验1000小时）")
+			}
+			st.phase = addAIPhaseTrain
+			st.initialDone = true
+			return true
+		}
+	}
+	if !st.transDone && e.char.Trans < transMax && e.char.Level < transMinLevel {
+		w.addAITrialTrain(e)
+		return true
+	}
+	if !st.transDone && e.char.Trans < transMax && e.char.Level >= transMinLevel {
+		if e.char.Points > 0 {
+			w.distributeResidentPoints(e, e.char.Points, e.char.Level)
+		}
+		if e.char.Points > 0 {
+			return true // 还有点数未分配，下个 tick 再试
+		}
+		if e.floor != spiritKingFloor {
+			w.placeOnFloor(e, spiritKingFloor, 31, 29, 0)
+			return true
+		}
+		npc := w.residentRebirthNPC(e)
+		if npc == nil {
+			for _, actor := range w.floors[spiritKingFloor] {
+				if actor.npc != nil && actor.npc.Function == "Transmigration" {
+					npc = actor
+					break
+				}
+			}
+		}
+		if npc != nil {
+			if ok, reason := w.stepResidentRebirth(e, npc); ok {
+				st.transDone = true
+				w.recordAIProfile(e.aiActor, "转生", fmt.Sprintf("模拟玩家达到 Lv.%d，与精灵王对话完成第 %d 转", e.char.Level, e.char.Trans))
+				return true
+			} else if reason != "" {
+				w.recordAIProfile(e.aiActor, "转生等待", reason)
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// addAITrialDestination 是 game.html 攻略练级点在服务端已有的遇敌落点（与居民训练表一致）。
+func addAITrialDestination(level int) (floor, x, y int) {
+	switch {
+	case level < 15:
+		return 11001, 20, 38 // 柯奥山小洞窟（攻略 1～15）
+	case level < 25:
+		return 10001, 34, 17 // 阿布洞窟一楼（攻略 15～20）
+	case level < 30:
+		return 10005, 2, 1 // 阿布洞窟地下 5 楼
+	case level < 36:
+		return 10006, 4, 3 // 阿布洞窟地下 6 楼
+	case level < 45:
+		return 31401, 48, 31 // 奇努伊海底通路（攻略 25～45）
+	case level < 55:
+		return 31701, 7, 4 // 五兄弟的山寨地下 1 楼（攻略 45～60）
+	case level < 65:
+		return 31806, 6, 4 // 吉鲁采石场/阿斯玛鲁矿山 6 楼（攻略 55～61）
+	case level < 70:
+		return 21011, 4, 4 // 琉璃的洞窟 11 楼
+	case level < 85:
+		return 30301, 16, 3 // 亚伊欧/地下 1 楼（攻略 65～75 后段）
+	case level < 90:
+		return 30305, 68, 0 // 地下 3 楼
+	case level < 96:
+		return 32007, 47, 2 // 漆黑洞窟地下 7 楼
+	case level < 100:
+		return 32016, 16, 4 // 漆黑洞窟地下 16 楼
+	default:
+		return 500, 218, 320 // 波拉岛涛石水雷区（攻略 100 级以后）
+	}
+}
+
+// addAITrialBattleCommands 是试验模拟玩家的简单指令：人宠都攻击血量最少的敌人，不逃跑不捕捉。
+func (w *World) addAITrialBattleCommands(e *entity) {
+	ft := e.fight
+	if ft == nil || ft.rescuePending {
+		return
+	}
+	player := ft.b.F[ft.slot]
+	target := -1
+	for _, f := range ft.b.F {
+		if f.Alive() && f.Enemy() && (target < 0 || f.HP < ft.b.F[target].HP) {
+			target = f.Slot
+		}
+	}
+	if target < 0 {
+		return
+	}
+	if player.Alive() && ft.cmd == nil {
+		ft.cmd = &battle.Command{Kind: battle.Attack, Target: target}
+	}
+	if pet := ft.b.F[ft.slot+5]; ft.pet >= 0 && pet.Alive() && ft.petCmd == nil {
+		ft.petCmd = &battle.Command{Kind: battle.Attack, Target: target}
+	}
+}
+
+// addAITrialTrain 是试验用的练级循环：按等级到攻略落点，满状态后自动遇敌；战斗由专用简单指令处理。
+func (w *World) addAITrialTrain(e *entity) {
+	if e.fight != nil {
+		return
+	}
+	maxHP, maxMP := w.maxHPMP(e)
+	if e.char.HP < maxHP {
+		e.char.HP = maxHP
+	}
+	if e.char.MP == 0 || e.char.MP < maxMP {
+		e.char.MP = maxMP
+	}
+	for _, pet := range e.pets.Pets {
+		if pet == nil || pet.Egg != nil {
+			continue
+		}
+		if mh := w.petMaxHP(pet); pet.HP < mh {
+			pet.HP = mh
+		}
+	}
+	floor, x, y := addAITrialDestination(e.char.Level)
+	if e.floor != floor || e.x != x || e.y != y {
+		w.placeOnFloor(e, floor, x, y, 0)
+		return
+	}
+	area := w.game.Battle.AreaAt(floor, x, y)
+	if area == nil {
+		// 锚点本身不是遇敌格：在附近 8 格找一个可走的遇敌格。
+		for r := 1; r <= 8 && area == nil; r++ {
+			for dy := -r; dy <= r && area == nil; dy++ {
+				for dx := -r; dx <= r && area == nil; dx++ {
+					if max(abs(dx), abs(dy)) != r || !w.aiWalkable(floor, x+dx, y+dy) {
+						continue
+					}
+					if a := w.game.Battle.AreaAt(floor, x+dx, y+dy); a != nil {
+						w.placeOnFloor(e, floor, x+dx, y+dy, 0)
+						area = a
+					}
+				}
+			}
+		}
+	}
+	if area == nil {
+		return
+	}
+	w.startWildBattle(e, area, wildEncounterGem)
+	if e.fight == nil {
+		w.startBattle(e, area)
+	}
+}

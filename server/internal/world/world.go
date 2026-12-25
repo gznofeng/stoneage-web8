@@ -179,6 +179,7 @@ func transNameColor(trans int) int {
 }
 
 type World struct {
+	line                 int
 	rideRoster           []data.RideEntry
 	playerRoutes         aiRouteSearch
 	learnedRoutes        map[string]learnedAssistRoute
@@ -266,7 +267,7 @@ type World struct {
 
 // New 创建一条线路的世界。seed 决定 NPC 的随机出生位置（不同线路的 NPC 站位可以不同）。
 func New(game *data.Game, db store.Store, log *slog.Logger, seed int64) *World {
-	w := &World{game: game, db: db, log: log, cmds: make(chan func(), 1024),
+	w := &World{line: int(seed), game: game, db: db, log: log, cmds: make(chan func(), 1024),
 		floors: map[int]map[int]*entity{}, players: map[int]*entity{}, vendorOffline: map[int]*entity{}, now: time.Now,
 		rnd: rand.New(rand.NewPCG(uint64(seed), 1)), saves: make(chan func(), 4096), started: time.Now(),
 		quizzes: map[int]*quizState{}, wake: make(chan struct{}, 1), Rules: DefaultRules()}

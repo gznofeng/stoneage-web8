@@ -94,6 +94,8 @@ var gmMenu = []proto.GmItem{
 		Hint: "冒险声望、补满假族人、占有庄园（0 起，-1 放掉）、共同帐户"},
 	{Group: "管理", Cmd: "/who", Name: "在线玩家", Hint: "列出这条线路上的玩家与所在楼层"},
 	{Group: "管理", Cmd: "/look", Name: "查看玩家", Args: []string{"角色"}, Kinds: []string{"player"}, Hint: "等级、位置、HP、石币、声望、DP、宠物"},
+	{Group: "管理", Cmd: "/addai", Name: "添加模拟玩家", Args: []string{"数量"}, Kinds: []string{""}, Defaults: []string{"1"},
+		Hint: "试验：添加 1~8 位在线模拟玩家，使用黑蛙骑套、骑黑蛙、战宠黑蛙、新手豆，从1级练到120级后找精灵王转生"},
 	{Group: "管理", Cmd: "/residentname", Name: "给居民改名", Args: []string{"居民", "新名字"}, Kinds: []string{"player", ""}, Hint: "1–8 个字母、数字或汉字，自动保留 ·AI 标识"},
 	{Group: "管理", Cmd: "/mute", Name: "禁言", Args: []string{"角色", "分钟"}, Kinds: []string{"player", ""}, Defaults: []string{"", "10"}, Hint: "这段时间不能说话；0 分钟是解除（不存档，下线就没了）"},
 	{Group: "管理", Cmd: "/announce", Name: "公告", Args: []string{"内容"}, Kinds: []string{""}, Hint: "发给这条线路上所有的人"},
@@ -285,6 +287,13 @@ func (w *World) gmCommand(e *entity, text string) bool {
 		}
 		w.gmOfferAngelMission(e, f[1], f[2], mission)
 		return true
+	case "/addai":
+		n := num(1, 1, 8)
+		if bad {
+			reply("用法：/addai 数量（1..8）")
+			return true
+		}
+		reply("%s", w.addAITrialPlayers(e, n))
 	case "/resident-script":
 		if len(f) < 3 {
 			reply("用法：/resident-script 居民名 脚本编号或完整名称")

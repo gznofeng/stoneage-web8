@@ -187,7 +187,7 @@ func residentCampaignProfile(e *entity) bool {
 	if e == nil || e.aiActor == nil || e.aiActor.resident == nil {
 		return false
 	}
-	profile := e.aiActor.key == "ai-player:v1:1:reef" || e.aiActor.key == "ai-player:v1:1:shell"
+	profile := e.aiActor.key == "ai-player:v1:1:reef" || e.aiActor.key == "ai-player:v1:1:shell" || addAITrialProfile(e)
 	return profile && !(e.char.Trans >= 5 && e.char.Level >= 140)
 }
 

@@ -1,0 +1,76 @@
+package world
+
+import (
+	"testing"
+
+	"sa/server/internal/data"
+)
+
+func TestAddAITrialStartsAndRebirths(t *testing.T) {
+	w, _, _ := setup(t)
+	msg := ""
+	w.Do(func() {
+		msg = w.addAITrialPlayers(nil, 1)
+		if w.aiActors == nil || len(w.aiActors.profiles) == 0 {
+			t.Fatalf("没有创建 AI roster：%s", msg)
+		}
+	})
+	var p *aiActorProfile
+	w.Do(func() {
+		for _, x := range w.aiActors.profiles {
+			if x.addai != nil {
+				p = x
+				break
+			}
+		}
+		if p == nil || p.entity == nil {
+			t.Fatalf("没有在线模拟玩家：%s", msg)
+		}
+		e := p.entity
+		for i := 0; i < 4; i++ {
+			w.stepAIResident(e)
+		}
+		frogs := 0
+		for _, pet := range e.pets.Pets {
+			if pet != nil && pet.TempNo == addAIStarterTemp {
+				frogs++
+			}
+		}
+		if frogs != 2 {
+			var invIDs []int
+			for i := data.EquipSlots; i < data.ItemSlots; i++ {
+				if it := e.inv[i]; it != nil {
+					invIDs = append(invIDs, it.ID)
+				}
+			}
+			t.Fatalf("应打开黑蛙骑套得到两只黑蛙：%d（items=%v）", frogs, invIDs)
+		}
+		if e.pets.Ride < 0 || e.pets.Battle < 0 || e.pets.Ride == e.pets.Battle {
+			t.Fatalf("应一只黑蛙骑乘、另一只黑蛙出战：ride=%d battle=%d", e.pets.Ride, e.pets.Battle)
+		}
+		if e.addExp.power != 1000 || e.addExp.secs <= 0 {
+			t.Fatalf("新手豆应生效：%+v", e.addExp)
+		}
+		if _, it := findBagItem(e, addAIBoxItem); it != nil {
+			t.Error("黑蛙骑套礼包应用掉")
+		}
+		if _, it := findBagItem(e, addAIExpItem); it != nil {
+			t.Error("新手豆应用掉")
+		}
+		if !p.addai.initialDone {
+			t.Fatalf("初始动作未完成：phase=%d", p.addai.phase)
+		}
+		// 模拟练到 120 级后，脚本应传送到精灵王房间并对话转生。
+		e.char.Level = 120
+		e.char.Points = 100
+		for i := 0; i < 8 && e.char.Trans == 0; i++ {
+			w.stepAIResident(e)
+		}
+		if e.char.Trans != 1 || e.char.Level != 1 {
+			t.Fatalf("120 级后应完成第 1 次转生：trans=%d level=%d points=%d", e.char.Trans, e.char.Level, e.char.Points)
+		}
+		if !p.addai.transDone {
+			t.Error("脚本未记录转生完成")
+		}
+	})
+}

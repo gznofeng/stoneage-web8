@@ -49,6 +49,7 @@ type aiActorProfile struct {
 	lingerUntil        time.Time // a released sparring resident waits for its human until then
 	modelCalls         [3]time.Time
 	resident           *aiResident
+	addai              *addAITrial
 	history            []aiActorMilestone
 	lastStateLine      aiStateLine // transient, never copied into the save
 }
@@ -1178,6 +1179,10 @@ func (w *World) roamAIActor(e *entity) {
 }
 
 func (w *World) aiBattleCommands(e *entity) {
+	if addAITrialProfile(e) {
+		w.addAITrialBattleCommands(e)
+		return
+	}
 	ft := e.fight
 	if ft.rescuePending {
 		return
