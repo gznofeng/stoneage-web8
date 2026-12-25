@@ -72,7 +72,7 @@ func (w *World) leaveProfession(p *entity) {
 
 func professionStatCap(class, stat int) int {
 	switch {
-	case (class == professionFighter || class == professionWizard) && stat == 3:
+	case class == professionFighter && stat == 3:
 		return 200
 	case (class == professionWizard || class == professionHunter) && (stat == 1 || stat == 2):
 		return 200
