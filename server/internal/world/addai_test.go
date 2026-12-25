@@ -35,6 +35,9 @@ func TestAddAITrialStartsAndRebirths(t *testing.T) {
 		if e.fs&fsParty == 0 {
 			t.Error("模拟玩家应默认打开组队")
 		}
+		if it := e.inv[data.SlotArm]; it == nil || it.ID != addAIWeaponItem {
+			t.Errorf("初始应装备福利lv5弓（%d），实际=%v", addAIWeaponItem, it)
+		}
 		for i := 0; i < 4; i++ {
 			w.stepAIResident(e)
 		}
@@ -77,8 +80,36 @@ func TestAddAITrialStartsAndRebirths(t *testing.T) {
 		if e.char.Trans != 1 || e.char.Level != 1 {
 			t.Fatalf("120 级后应完成第 1 次转生：trans=%d level=%d points=%d", e.char.Trans, e.char.Level, e.char.Points)
 		}
-		if !p.addai.transDone {
-			t.Error("脚本未记录转生完成")
+		if p.addai.finished {
+			t.Error("只完成第 1 转不应结束整个脚本")
+		}
+		if p.addai.postTrans {
+			t.Error("转生后应已补好黑蛙并骑上")
+		}
+		// 转生后：转生赠送宠物和旧骑乘黑蛙被清掉，旧的出战黑蛙 + 新补的骑乘黑蛙 = 2 只。
+		pets, frogs := 0, 0
+		for _, pet := range e.pets.Pets {
+			if pet != nil {
+				pets++
+				if pet.TempNo == addAIStarterTemp {
+					frogs++
+				}
+			}
+		}
+		if pets != 2 || frogs != 2 {
+			t.Fatalf("转生后应清掉赠送宠物并保留/补足黑蛙：pets=%d frogs=%d", pets, frogs)
+		}
+		if e.pets.Ride < 0 || e.pets.Battle < 0 || e.pets.Ride == e.pets.Battle || e.pets.Pets[e.pets.Ride] == nil {
+			t.Fatalf("转生后应重新骑上黑蛙且另有战宠：ride=%d battle=%d", e.pets.Ride, e.pets.Battle)
+		}
+		// 继续练级：再给到 120 级应能完成第 2 转。
+		e.char.Level = 120
+		e.char.Points = 100
+		for i := 0; i < 8 && e.char.Trans == 1; i++ {
+			w.stepAIResident(e)
+		}
+		if e.char.Trans != 2 {
+			t.Fatalf("转生后脚本应继续练级并完成第 2 转：trans=%d level=%d", e.char.Trans, e.char.Level)
 		}
 	})
 }

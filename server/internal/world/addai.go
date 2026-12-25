@@ -23,6 +23,7 @@ const (
 	addAIBoxItem     = 32807 // 黑蛙骑套礼包
 	addAICertItem    = 32806 // 里昂蛙骑宠证
 	addAIExpItem     = 26143 // 新手豆
+	addAIWeaponItem  = 24151 // 福利lv5弓（积分商城福利弓，默认直接装备）
 
 	addAIPhaseBox = iota
 	addAIPhaseCert
@@ -35,7 +36,9 @@ const (
 type addAITrial struct {
 	phase       int
 	initialDone bool
-	transDone   bool
+	postTrans   bool  // 刚转生，等待清掉转生赠送宠物并补一只黑蛙骑乘
+	postRidePet *Pet  // 转生后补的骑乘黑蛙
+	finished    bool  // 5 转 120 级后停住
 	born        int64 // 创建时刻（/removeai 按出生顺序删除）
 	seq         int   // 同一时刻的顺序
 }
@@ -182,8 +185,10 @@ func (w *World) newAddAITrialProfile(gm *entity, line, ord int) *aiActorProfile 
 		Level: 1, Vital: 8, Str: 8, Tgh: 7, Dex: 7, Earth: 10, Charm: data.InitialCharm,
 		Gold: 10000, HP: -1, MP: -1, Elder: 1, Floor: 2000, X: 69, Y: 67, Dir: 4}
 	inv := &inventory{}
-	if def := w.game.Items[0]; def != nil { // 小斧头：按攻略先把武器穿上
-		inv[data.SlotArm] = w.newItem(def)
+	if def := w.game.Items[addAIWeaponItem]; def != nil { // 福利lv5弓：按攻略先把武器穿上
+		if slot := data.EquipSlot(def.Type); slot >= 0 {
+			inv[slot] = w.newItem(def)
+		}
 	}
 	if def := w.game.Items[addAIBoxItem]; def != nil {
 		w.addItem(inv, w.newItem(def))
@@ -219,8 +224,12 @@ func (w *World) stepAddAITrial(e *entity) bool {
 	if e.fight != nil {
 		return true // 战斗中不传送/不做新手动作
 	}
-	if st.transDone {
-		return true // 试验脚本到此完成，留在精灵王房间
+	if st.finished {
+		return true // 5 转 120 后试验脚本完成，留在精灵王处
+	}
+	if st.postTrans {
+		w.addAITrialEnsurePostTrans(e)
+		return true
 	}
 	if !st.initialDone {
 		switch st.phase {
@@ -269,17 +278,23 @@ func (w *World) stepAddAITrial(e *entity) bool {
 			return true
 		}
 	}
-	if !st.transDone && e.char.Trans < transMax && e.char.Level < transMinLevel {
+	if e.char.Level < transMinLevel {
 		w.addAITrialTrain(e)
 		return true
 	}
-	if !st.transDone && e.char.Trans < transMax && e.char.Level >= transMinLevel {
-		if e.char.Points > 0 {
-			w.distributeResidentPoints(e, e.char.Points, e.char.Level)
-		}
-		if e.char.Points > 0 {
-			return true // 还有点数未分配，下个 tick 再试
-		}
+	// 120 级：先加完点数；1~4 转去渔村精灵王转生，5 转 120 则结束脚本。
+	if e.char.Points > 0 {
+		w.distributeResidentPoints(e, e.char.Points, e.char.Level)
+	}
+	if e.char.Points > 0 {
+		return true // 还有点数未分配，下个 tick 再试
+	}
+	if e.char.Trans >= transMax {
+		st.finished = true
+		w.recordAIProfile(e.aiActor, "满级", fmt.Sprintf("5 转 Lv.%d，试验脚本完成", e.char.Level))
+		return true
+	}
+	{
 		if e.floor != fishingVillage || abs(e.x-70) > 4 || abs(e.y-66) > 4 {
 			// 试验脚本直接回渔村找 70,66 的精灵王（本服与漆黑 20 楼相同的转生 NPC）
 			w.placeOnFloor(e, fishingVillage, 70, 67, 0)
@@ -293,9 +308,37 @@ func (w *World) stepAddAITrial(e *entity) bool {
 			}
 		}
 		if npc != nil {
+			before := map[*Pet]bool{}
+			for _, pet := range e.pets.Pets {
+				if pet != nil {
+					before[pet] = true
+				}
+			}
+			var oldRide *Pet
+			if e.pets.Ride >= 0 && e.pets.Ride < PetSlots {
+				oldRide = e.pets.Pets[e.pets.Ride]
+			}
 			if ok, reason := w.stepResidentRebirth(e, npc); ok {
-				st.transDone = true
-				w.recordAIProfile(e.aiActor, "转生", fmt.Sprintf("模拟玩家达到 Lv.%d，与精灵王对话完成第 %d 转", e.char.Level, e.char.Trans))
+				removed := 0
+				for i, pet := range e.pets.Pets {
+					if pet != nil && !before[pet] {
+						w.removePet(e, i)
+						removed++
+					}
+				}
+				// 旧骑乘黑蛙在转生后等级太高骑不了，和转生赠送宠物一起清掉，给新的 1 级黑蛙腾位置。
+				for i, pet := range e.pets.Pets {
+					if pet != nil && pet == oldRide {
+						w.removePet(e, i)
+						removed++
+						break
+					}
+				}
+				st.postTrans = true
+				st.postRidePet = nil
+				w.recordAIProfile(e.aiActor, "转生", fmt.Sprintf("完成第 %d 转；清掉转生赠送/旧骑乘宠物 %d 只，准备下一轮", e.char.Trans, removed))
+				w.addAITrialEnsurePostTrans(e)
+				w.petsChanged(e)
 				return true
 			} else if reason != "" {
 				w.recordAIProfile(e.aiActor, "转生等待", reason)
@@ -303,7 +346,95 @@ func (w *World) stepAddAITrial(e *entity) bool {
 		}
 		return true
 	}
-	return false
+}
+
+// addAITrialBlackFrog 给模拟玩家补一只 1 级里昂蛙（用于转生后重新骑乘）。
+func (w *World) addAITrialBlackFrog(e *entity) *Pet {
+	bd := w.game.Battle
+	if bd == nil {
+		return nil
+	}
+	enemy := bd.Enemies[addAIStarterPet]
+	if enemy == nil || bd.Temps[enemy.TempNo] == nil {
+		return nil
+	}
+	fighter := battle.NewEnemy(battle.EnemySpec{Enemy: enemy, Temp: bd.Temps[enemy.TempNo], Level: 1}, battle.EnemySlot(0), bd.Skills, w.rnd)
+	pet := petFromFighter(fighter, e.char.ID)
+	pet.Owner = e.char.ID
+	pet.VariableAI = battle.MaxVariableAI
+	pet.HP = w.petMaxHP(pet)
+	if w.addPet(e, pet) < 0 {
+		return nil
+	}
+	return pet
+}
+
+// addAITrialEnsurePostTrans 转生后清完赠送宠物，补一只黑蛙重新骑上；失败则每个 tick 重试。
+func (w *World) addAITrialEnsurePostTrans(e *entity) {
+	st := e.aiActor.addai
+	if st == nil || !st.postTrans {
+		return
+	}
+	if e.pets.Ride >= 0 && e.pets.Ride < PetSlots && e.pets.Pets[e.pets.Ride] != nil {
+		st.postTrans = false
+		w.addAITrialEnsureBattlePet(e, e.pets.Ride)
+		return
+	}
+	slot := -1
+	if st.postRidePet != nil {
+		for i, pet := range e.pets.Pets {
+			if pet == st.postRidePet {
+				slot = i
+				break
+			}
+		}
+	}
+	if slot < 0 {
+		st.postRidePet = w.addAITrialBlackFrog(e)
+		for i, pet := range e.pets.Pets {
+			if pet != nil && pet == st.postRidePet {
+				slot = i
+				break
+			}
+		}
+	}
+	if slot < 0 {
+		return
+	}
+	if w.rideInfo(e, e.pets.Pets[slot]) != "ok" {
+		return
+	}
+	w.setMountedPet(e, slot)
+	st.postTrans = false
+	w.addAITrialEnsureBattlePet(e, slot)
+	w.recordAIProfile(e.aiActor, "转生后", "补一只黑蛙重新骑乘")
+}
+
+// addAITrialEnsureBattlePet 保证转生后仍有非骑乘的黑蛙作为战宠。
+func (w *World) addAITrialEnsureBattlePet(e *entity, rideSlot int) {
+	if e.pets.Battle >= 0 && e.pets.Battle < PetSlots && e.pets.Battle != rideSlot && e.pets.Pets[e.pets.Battle] != nil {
+		e.pets.Standby &^= 1 << e.pets.Battle
+		w.petsChanged(e)
+		return
+	}
+	for i, pet := range e.pets.Pets {
+		if i != rideSlot && pet != nil && pet.TempNo == addAIStarterTemp {
+			e.pets.Battle = i
+			e.pets.Standby &^= 1 << i
+			w.petsChanged(e)
+			return
+		}
+	}
+	if pet := w.addAITrialBlackFrog(e); pet != nil {
+		for i, got := range e.pets.Pets {
+			if got == pet {
+				e.pets.Battle = i
+				e.pets.Standby &^= 1 << i
+				w.petsChanged(e)
+				return
+			}
+		}
+	}
 }
 
 // addAITrialDestination 只能从「便捷传送」练级白名单（warpSpots 的 lv.*）里选点，按 game.html 的等级段切换。
@@ -348,8 +479,8 @@ func (w *World) addAITrialBattleCommands(e *entity) {
 	if target < 0 {
 		return
 	}
-	if maxEnemy > e.char.Level+10 {
-		// 便捷传送的高等级点（波拉岛）混有 140 级怪；遇到比人物高 10 级以上的就逃跑，避免被压级。
+	if e.floor == 500 && maxEnemy > e.char.Level+10 {
+		// 五十年前的波拉岛混有 140 级怪；遇到比人物高 10 级以上的就逃跑，避免被压级。
 		if player.Alive() && ft.cmd == nil {
 			ft.cmd = &battle.Command{Kind: battle.Escape, Target: -1}
 		}
