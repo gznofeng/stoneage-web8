@@ -224,17 +224,16 @@ func (w *World) stepAddAITrial(e *entity) bool {
 		if e.char.Points > 0 {
 			return true // 还有点数未分配，下个 tick 再试
 		}
-		if e.floor != spiritKingFloor {
-			w.placeOnFloor(e, spiritKingFloor, 31, 29, 0)
+		if e.floor != fishingVillage || abs(e.x-70) > 4 || abs(e.y-66) > 4 {
+			// 试验脚本直接回渔村找 70,66 的精灵王（本服与漆黑 20 楼相同的转生 NPC）
+			w.placeOnFloor(e, fishingVillage, 70, 67, 0)
 			return true
 		}
-		npc := w.residentRebirthNPC(e)
-		if npc == nil {
-			for _, actor := range w.floors[spiritKingFloor] {
-				if actor.npc != nil && actor.npc.Function == "Transmigration" {
-					npc = actor
-					break
-				}
+		var npc *entity
+		for _, actor := range w.floors[fishingVillage] {
+			if actor.npc != nil && actor.npc.Function == "Transmigration" && !actor.hidden() {
+				npc = actor
+				break
 			}
 		}
 		if npc != nil {
