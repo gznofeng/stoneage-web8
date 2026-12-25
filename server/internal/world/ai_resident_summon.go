@@ -289,7 +289,7 @@ func (w *World) createSummonSparring(leader *entity, req *residentRecruitment, n
 }
 
 var summonSparringTemplates = [summonSparringMax]struct{ template, name string }{
-	{"seabreeze", "陪练甲·AI"}, {"anchor", "陪练乙·AI"},
+	{"seabreeze", "摸鱼企鹅"}, {"anchor", "打盹水獭"},
 }
 
 // newSummonSparring builds a level-matched resident the same way a new
@@ -313,6 +313,10 @@ func (w *World) newSummonSparring(leader *entity) *aiActorProfile {
 		return nil
 	}
 	template := aiActorTemplates[ti]
+	name := spec.name
+	if name == "" {
+		name = template.name
+	}
 	bd := w.game.Battle
 	enemy := bd.Enemies[template.pet]
 	if enemy == nil || bd.Temps[enemy.TempNo] == nil {
@@ -328,7 +332,7 @@ func (w *World) newSummonSparring(leader *entity) *aiActorProfile {
 	p.resident.circuit = w.fishingResidentCircuit()
 	p.resident.disposition = newResidentDisposition(key)
 	target := min(MaxLevel, max(1, leader.char.Level))
-	c := store.Character{ID: id, Name: spec.name, Sprite: data.PlayerSprites[(ti*4)%len(data.PlayerSprites)], Hometown: 1,
+	c := store.Character{ID: id, Name: name, Sprite: data.PlayerSprites[(ti*4)%len(data.PlayerSprites)], Hometown: 1,
 		Level: 1, Vital: 8, Str: 8, Tgh: 7, Dex: 7, Earth: 10, Charm: data.InitialCharm, Gold: 100, HP: -1, MP: -1, Elder: -1}
 	grow := &entity{char: c, aiActor: p}
 	for grow.char.Level < target {

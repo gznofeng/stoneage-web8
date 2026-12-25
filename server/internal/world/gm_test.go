@@ -55,7 +55,7 @@ func TestGMResidentRenameKeepsProfileAcrossReload(t *testing.T) {
 	for _, message := range view.take() {
 		if appear, ok := message.(*proto.ObjAppear); ok {
 			for _, actor := range appear.Objs {
-				updated = updated || actor.ID == residentID && actor.Name == "山风·AI"
+				updated = updated || actor.ID == residentID && actor.Name == "山风"
 			}
 		}
 	}
@@ -67,7 +67,7 @@ func TestGMResidentRenameKeepsProfileAcrossReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := reloaded.aiActors.profiles[aiCompanionProfiles]
-	if p.key != key || p.char.ID != int64(residentID) || p.char.Name != "山风·AI" || p.history[len(p.history)-1].Kind != "改名" {
+	if p.key != key || p.char.ID != int64(residentID) || p.char.Name != "山风" || p.history[len(p.history)-1].Kind != "改名" {
 		t.Fatal("renamed resident did not keep its name, identity and history across reload")
 	}
 }

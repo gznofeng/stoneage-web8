@@ -232,7 +232,7 @@ func TestResidentWalkGearTrade(t *testing.T) {
 		var saved aiActorSave
 		want := inventory{}
 		want[g.from] = g.item
-		if err != nil || json.Unmarshal([]byte(raw), &saved) != nil || saved.Items != want.String() || saved.Name != "旅人甲·AI" {
+		if err != nil || json.Unmarshal([]byte(raw), &saved) != nil || saved.Items != want.String() || saved.Name != "旅人甲" {
 			t.Error("rename saved the temporary outfit")
 		}
 		peer.char.Gold = 100

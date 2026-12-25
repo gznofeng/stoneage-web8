@@ -110,10 +110,7 @@ func (w *World) newAddAITrialProfile(gm *entity, line, ord int) *aiActorProfile 
 		}
 	}
 	key := fmt.Sprintf("ai-player:v1:%d:addai-%d", line, id)
-	name := "模拟玩家·AI"
-	if ord > 0 {
-		name = fmt.Sprintf("模拟玩家%d·AI", ord+1)
-	}
+	name := w.newAIName(nil)
 	p := &aiActorProfile{key: key, role: "模拟玩家", starterPet: addAIStarterPet, residentSlot: ord % MaxAIResidents,
 		resident: newAIResident(ord % MaxAIResidents), petCareInitialized: true, addai: &addAITrial{phase: addAIPhaseBox}}
 	p.resident.circuit = w.fishingResidentCircuit()
@@ -250,35 +247,25 @@ func (w *World) stepAddAITrial(e *entity) bool {
 	return false
 }
 
-// addAITrialDestination 是 game.html 攻略练级点在服务端已有的遇敌落点（与居民训练表一致）。
-func addAITrialDestination(level int) (floor, x, y int) {
+// addAITrialDestination 只能从「便捷传送」练级白名单（warpSpots 的 lv.*）里选点，按 game.html 的等级段切换。
+func addAITrialDestination(level int) string {
 	switch {
 	case level < 15:
-		return 11001, 20, 38 // 柯奥山小洞窟（攻略 1～15）
+		return "lv.keao" // 柯奥山小洞窟（1～15）
 	case level < 25:
-		return 10001, 34, 17 // 阿布洞窟一楼（攻略 15～20）
-	case level < 30:
-		return 10005, 2, 1 // 阿布洞窟地下 5 楼
-	case level < 36:
-		return 10006, 4, 3 // 阿布洞窟地下 6 楼
+		return "lv.abu" // 阿布的洞窟地下 1 楼（15～20，安全练到 25）
 	case level < 45:
-		return 31401, 48, 31 // 奇努伊海底通路（攻略 25～45）
+		return "lv.haidi" // 奇努伊海底通路（25～45）
 	case level < 55:
-		return 31701, 7, 4 // 五兄弟的山寨地下 1 楼（攻略 45～60）
-	case level < 65:
-		return 31806, 6, 4 // 吉鲁采石场/阿斯玛鲁矿山 6 楼（攻略 55～61）
-	case level < 70:
-		return 21011, 4, 4 // 琉璃的洞窟 11 楼
-	case level < 85:
-		return 30301, 16, 3 // 亚伊欧/地下 1 楼（攻略 65～75 后段）
-	case level < 90:
-		return 30305, 68, 0 // 地下 3 楼
-	case level < 96:
-		return 32007, 47, 2 // 漆黑洞窟地下 7 楼
-	case level < 100:
-		return 32016, 16, 4 // 漆黑洞窟地下 16 楼
+		return "lv.wubr1" // 五兄弟洞窟 1 楼入口（45～60）
+	case level < 63:
+		return "lv.caishi" // 吉鲁采石场（55～61）
+	case level < 80:
+		return "lv.fengcheng" // 亚伊欧城区（65～75，练到 80）
+	case level < 95:
+		return "lv.kuang" // 北吉鲁矿山（约 80）
 	default:
-		return 500, 218, 320 // 波拉岛涛石水雷区（攻略 100 级以后）
+		return "lv.bola" // 五十年前的波拉岛（95～120）
 	}
 }
 
@@ -326,7 +313,11 @@ func (w *World) addAITrialTrain(e *entity) {
 			pet.HP = mh
 		}
 	}
-	floor, x, y := addAITrialDestination(e.char.Level)
+	spot, ok := warpSpots[addAITrialDestination(e.char.Level)]
+	if !ok {
+		return
+	}
+	floor, x, y := spot.floor, spot.x, spot.y
 	if e.floor != floor || e.x != x || e.y != y {
 		w.placeOnFloor(e, floor, x, y, 0)
 		return
