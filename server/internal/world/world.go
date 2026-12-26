@@ -336,6 +336,8 @@ func (w *World) Run(ctx context.Context) {
 	defer clock.Stop()
 	actorTick := time.NewTicker(300 * time.Millisecond)
 	defer actorTick.Stop()
+	staySave := time.NewTicker(stayPersistInterval)
+	defer staySave.Stop()
 	walkTimer := time.NewTimer(time.Hour)
 	walkTimer.Stop()
 	defer walkTimer.Stop()
@@ -383,6 +385,7 @@ func (w *World) Run(ctx context.Context) {
 				w.saveProgress(e)
 			}
 			w.saveFlightLessons()
+			w.persistStayEncounters() // 关服前把当前原地遇敌状态全部落库
 			// 等存档队列写完再退出
 			done := make(chan struct{})
 			w.saves <- func() { close(done) }
@@ -397,6 +400,8 @@ func (w *World) Run(ctx context.Context) {
 			w.drain()
 		case <-save.C:
 			w.safe(w.saveAll)
+		case <-staySave.C:
+			w.safe(w.persistStayEncounters)
 		case <-transportTick:
 			scheduledTransport = time.Time{}
 			w.safe(w.tickBuses)
@@ -568,6 +573,7 @@ func (w *World) Enter(c store.Character, cl Client) {
 		if e.gm {
 			cl.Send(&proto.GmMenu{Items: w.gmMenuItems()})
 		}
+		w.restoreStayEncounter(e) // 重启前开着原地遇敌的，上线后恢复
 		w.log.Info("上线", "char", e.name, "floor", e.floor, "x", e.x, "y", e.y, "gm", e.gm)
 	})
 }
@@ -650,6 +656,7 @@ func (w *World) Leave(charID int, cl Client) <-chan struct{} {
 }
 
 func (w *World) leave(e *entity) {
+	w.saveStayEncounterState(e) // 下线前立即记录当前原地遇敌状态
 	if e.aiActor == nil {
 		w.keepAssistCheckpoint(e) // before leaving the battle or party can end the task (#659)
 	}

@@ -1,12 +1,65 @@
 package world
 
 import (
+	"context"
+	"fmt"
 	"time"
 
 	"sa/server/internal/proto"
 )
 
-const stayEncounterInterval = 2500 * time.Millisecond
+const (
+	stayEncounterInterval = 2500 * time.Millisecond
+	// 每个真实在线玩家的“原地遇敌”开关状态每 5 分钟落一次库；开关变化和下线时也会立即落库。
+	stayPersistInterval = 5 * time.Minute
+)
+
+func stayEncounterKey(charID int) string {
+	return fmt.Sprintf("player-stay-encounter:%d", charID)
+}
+
+func isRealPlayer(e *entity) bool {
+	return e != nil && e.kind == "player" && e.aiActor == nil
+}
+
+// saveStayEncounterState 立即把真实玩家的原地遇敌状态写入 kv（AI 玩家不写）。
+func (w *World) saveStayEncounterState(e *entity) {
+	if !isRealPlayer(e) {
+		return
+	}
+	value := "0"
+	if e.stay {
+		value = "1"
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := w.db.PutKV(ctx, stayEncounterKey(e.id), value); err != nil {
+		w.log.Warn("保存原地遇敌状态失败", "char", e.name, "err", err)
+	}
+}
+
+// restoreStayEncounter 在角色上线时恢复重启前的原地遇敌开关。
+func (w *World) restoreStayEncounter(e *entity) {
+	if !isRealPlayer(e) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	value, err := w.db.GetKV(ctx, stayEncounterKey(e.id))
+	if err != nil || value != "1" {
+		return
+	}
+	w.startStayEncounter(e)
+}
+
+// persistStayEncounters 每 5 分钟记录一次所有真实在线玩家的原地遇敌状态。
+func (w *World) persistStayEncounters() {
+	for _, e := range w.players {
+		if isRealPlayer(e) {
+			w.saveStayEncounterState(e)
+		}
+	}
+}
 
 func (w *World) startStayEncounter(e *entity) {
 	if e.stay {
@@ -16,6 +69,7 @@ func (w *World) startStayEncounter(e *entity) {
 	if e.aiActor == nil {
 		e.stayAt = w.now().Add(stayEncounterInterval)
 		e.client.Send(&proto.StayEncounterState{Active: true})
+		w.saveStayEncounterState(e)
 	}
 }
 
@@ -25,6 +79,9 @@ func (w *World) clearStayEncounter(e *entity) {
 	e.stayAt = time.Time{}
 	if wasActive && e.aiActor == nil {
 		e.client.Send(&proto.StayEncounterState{})
+	}
+	if wasActive {
+		w.saveStayEncounterState(e)
 	}
 }
 
