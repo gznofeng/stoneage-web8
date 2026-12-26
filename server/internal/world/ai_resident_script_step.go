@@ -24,7 +24,7 @@ func (w *World) executeResidentScriptLine(e *entity, run *residentScriptRun, op 
 		cp := q.plan.Checkpoint
 		point, ok := run.walkTarget(e.floor, op, a)
 		_, warp := w.game.WarpAt(e.floor, point[0], point[1])
-		valid := !warp && !e.busy() && e.window == nil && e.party == nil
+		valid := !warp && !e.busy() && e.window == nil && (e.party == nil || residentLeaderWithHuman(e))
 		if cp.TargetFloor != 0 && run.residentScriptFrame == run.retryFrame {
 			landing, open := w.interpreterLanding(e, run, point)
 			valid = open && q.plan.landing == landing

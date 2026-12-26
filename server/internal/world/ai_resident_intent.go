@@ -1405,3 +1405,26 @@ func residentOwnTeam(e *entity) bool {
 	}
 	return true
 }
+
+// residentLeaderWithHuman：AI 是队长，队里有真实玩家队员时，仍允许它继续执行
+// 自己的居民脚本/练级流程（不能因为 e.party != nil 就把它当陪玩队员停掉）。
+// 纯 AI 陪玩队仍由 residentOwnTeam 负责；这里不改变 residentOwnTeam 的原语义。
+func residentLeaderWithHuman(e *entity) bool {
+	if e == nil || !e.isLeader() || e.aiActor == nil || e.aiActor.resident == nil || e.aiActor.owner != nil {
+		return false
+	}
+	human := false
+	for _, member := range e.party.slots[1:] {
+		if member == nil {
+			continue
+		}
+		if member.aiActor == nil {
+			human = true
+			continue
+		}
+		if member.aiActor.owner != e {
+			return false
+		}
+	}
+	return human
+}

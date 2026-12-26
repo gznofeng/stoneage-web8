@@ -221,7 +221,8 @@ var residentActivities = func() []activities.Plan {
 
 func residentCanRunActivityWithParty(e *entity, id string) bool {
 	return e.party == nil ||
-		id == heroIslandRescuePlan && (e.floor == 5510 || e.floor == 5511) && residentOwnTeam(e)
+		id == heroIslandRescuePlan && (e.floor == 5510 || e.floor == 5511) && residentOwnTeam(e) ||
+		residentLeaderWithHuman(e)
 }
 
 func (w *World) startResidentActivityScript(e *entity, program *activities.Script, id string) bool {

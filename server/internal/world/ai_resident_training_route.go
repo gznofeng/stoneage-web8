@@ -1764,7 +1764,7 @@ func (w *World) returnResidentForTraining(e *entity) {
 	r, now := e.aiActor.resident, w.now()
 	c := r.circuit
 	if e.floor == c.villageFloor || e.floor == c.homeFloor || e.floor == c.clinicFloor || residentShopInterior(e) ||
-		e.bus != nil || e.busy() || e.party != nil || noWarpFloors[e.floor] || now.Before(r.nextTravel) {
+		e.bus != nil || e.busy() || (e.party != nil && !residentLeaderWithHuman(e)) || noWarpFloors[e.floor] || now.Before(r.nextTravel) {
 		return
 	}
 	// Do not turn a wait for a cave script slot into a guardian hunt or a recall.

@@ -48,7 +48,7 @@ func (w *World) residentReturnFeatherValid(e *entity, def *data.ItemDef) bool {
 
 func (w *World) returnResidentWithQuestFeather(e *entity) bool {
 	home := e.aiActor.resident.circuit.villageFloor
-	if e.floor == home || noWarpFloors[e.floor] || e.party != nil ||
+	if e.floor == home || noWarpFloors[e.floor] || (e.party != nil && !residentLeaderWithHuman(e)) ||
 		!w.hasItemWhere(e, func(d *data.ItemDef) bool { return d.DropAtLogout }) || !w.residentSeaReturnReady(e) {
 		return false
 	}
@@ -69,7 +69,7 @@ func (w *World) returnResidentWithQuestFeather(e *entity) bool {
 // actual route selector on a copy so an unfit resident does not buy a ticket.
 func (w *World) stepResidentBuyTrainingReturn(e, departure *entity) bool {
 	r := e.aiActor.resident
-	if e.party != nil || w.residentSeaReturnReady(e) ||
+	if (e.party != nil && !residentLeaderWithHuman(e)) || w.residentSeaReturnReady(e) ||
 		w.residentTrainingFeatherHazard(e) || !w.residentReadyForSea(departure) {
 		return false
 	}

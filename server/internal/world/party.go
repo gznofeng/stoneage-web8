@@ -261,7 +261,9 @@ func (w *World) partySelectReply(e *entity, win *npcWindow, button int, arg stri
 }
 
 func (w *World) joinPartyCandidate(player, candidate *entity) {
-	if candidate.aiActor != nil {
+	// 居民 AI 没有队伍时，真实玩家加入 AI 的队伍，AI 继续按自己的脚本行动。
+	// 仍保留陪练/已拥有伴玩（没有 resident）的旧陪玩绑定。
+	if candidate.aiActor != nil && candidate.aiActor.resident == nil {
 		w.attachCompanion(player, candidate.aiActor)
 		return
 	}

@@ -13,7 +13,7 @@ func (w *World) interpreterLanding(e *entity, run *residentScriptRun, at activit
 	warp, ok := w.game.WarpAt(e.floor, at[0], at[1])
 	if !ok || warp.Free != "" || warp.Period != "" || warp.ToFloor <= 0 || warp.ToFloor == e.floor ||
 		run.confirmedExitFloor() != warp.ToFloor || w.warpClosedReason(warp) != "" ||
-		e.busy() || e.window != nil || e.party != nil {
+		e.busy() || e.window != nil || (e.party != nil && !residentLeaderWithHuman(e)) {
 		return assistRoutePoint{}, false
 	}
 	floor := w.game.Floors[warp.ToFloor]
@@ -85,7 +85,7 @@ func (w *World) interpreterPlan(e *entity, run *residentScriptRun) (assistHelpPl
 			}
 		} else if op == "walkpos" && !warp && !goal.reached(e.x, e.y) {
 			plan.plainWalk = true
-			if e.busy() || e.window != nil || e.party != nil {
+			if e.busy() || e.window != nil || (e.party != nil && !residentLeaderWithHuman(e)) {
 				break
 			}
 			w.offerPathRetry(e, goal, &plan)

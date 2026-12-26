@@ -122,7 +122,7 @@ func (w *World) travelResidentWithPractice(e *entity, practice residentAbuPracti
 	if e.floor != fishingOutskirts || !r.returning {
 		r.fishingRetreatWaypoints = nil
 	}
-	if e.busy() || (e.party != nil && !residentOwnTeam(e)) || w.game.Battle == nil {
+	if e.busy() || (e.party != nil && !residentOwnTeam(e) && !residentLeaderWithHuman(e)) || w.game.Battle == nil {
 		return false
 	}
 	if r.returning && w.discardResidentYearBeastRecallItems(e) {
@@ -1121,7 +1121,7 @@ func (w *World) useResidentNativeRouteGate(e, gate *entity, destination int, tit
 	if members, ok := residentSupportTrainingMembers(e); ok {
 		return w.startResidentSupportGate(e, gate, members, destination, title)
 	}
-	if e.party != nil {
+	if e.party != nil && !residentLeaderWithHuman(e) {
 		w.leaveParty(e, false) // travelAIResident only accepts the resident's own team.
 	}
 	reply := e.captureResidentNPC()

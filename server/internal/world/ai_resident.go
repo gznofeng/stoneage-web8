@@ -76,164 +76,167 @@ type aiResident struct {
 	nextCampSupply                   time.Time
 	// pendingSupply hands the planner's order to the resupply script as it
 	// starts; nextSupplyRetry spaces out runs after one that did not finish.
-	pendingSupply                                *playerAssistSupply
-	nextSupplyRetry                              time.Time
-	nextGearExchange                             time.Time
-	nextCraftCredit                              time.Time
-	nextFreightCredit                            time.Time
-	marlon                                       *marlonTrip
-	doctorFirst                                  *doctorFirstTrip
-	doctorTraining                               *doctorTraining
-	doctorOut                                    *doctorOutbound
-	doctorPet                                    *Pet
-	nextDoctor                                   time.Time
-	marlonPrep                                   *marlonPreparation
-	leaveMarlonUntil, nextMarlon                 time.Time
-	babyHuntStarted                              time.Time
-	nextRouteCheck                               time.Time
-	nextCraft, nextPetQuest                      time.Time
-	campaignVillageRetry                         time.Time // #647
-	brudeHelpTarget                              int
-	brudeHelpUntil, brudeWaitUntil               time.Time
-	craftExperience                              map[string]residentCraftExperience
-	nextClinicLoan                               time.Time
-	nextRepaymentMeeting                         time.Time
-	repaymentMeeting                             *residentRepaymentMeeting
-	nextTravel, retryTrainingRoute               time.Time
-	campaignRecallRetry                          time.Time            // see residentCampaignRecallRetry
-	trainingRide                                 residentTrainingRide // see residentTrainingRideBlocked
-	trainingRouteStep                            int
-	trainingRoute                                *residentDungeonRoute
-	trainingWaypoints                            []aiWaypoint
-	fishingRetreatWaypoints                      []aiWaypoint
-	namidaRetreatStep                            int
-	gemRestock                                   *residentGemRestock
-	marjuRoad, yamRoad                           *assistRoutePoint
-	jiajiaCrystalRetreat                         *residentJiajiaCrystalRetreat
-	nativeRouteID                                string
-	nativeRouteCaptureStop                       bool
-	nativeRouteStep, nativeRouteFailures         int
-	nativeRouteRetry                             time.Time
-	airportWaitUntil                             time.Time
-	quarryPaidRoute                              string // Paid walking suffix, independent of the short gate cooldown.
-	nativeRouteFees                              map[string]time.Time
-	fordeShortcutLoadout                         *residentTrainingLoadout
-	intent                                       residentIntent
-	disposition                                  residentDisposition
-	contacts                                     map[string]residentContact
-	contributions                                []residentContribution
-	nextIntent                                   time.Time
-	nextPracticeShare                            time.Time
-	nextSocial                                   time.Time
-	supportAssembly                              *residentSupportAssembly
-	fordeGather                                  *residentFordeGather
-	recruitmentLeader                            *entity
-	recruitmentLearning                          bool
-	recruitmentFundsUntil                        time.Time
-	recruitmentAidBudget                         int
-	recruitmentTrace                             []assistRouteMove
-	supportPeers                                 [2]*entity
-	supportRoute                                 string
-	supportTravelStep                            int
-	supportPracticeArea                          *data.EncountArea
-	supportGate                                  *residentSupportGate
-	residentTeamUntil                            time.Time
-	residentTeamTravelUntil                      time.Time
-	gateFare                                     *residentEarnGoal
-	gateBatch                                    *residentFareBatch
-	gateForageUntil                              time.Time
-	packedForage                                 *packedForage
-	shinkuSale                                   *shinkuSaleTrip
-	shinkuArrival                                *residentWorkResume // one local check after a reloaded departure
-	gateSaleStopped                              bool
-	stockTrip                                    *residentStockTrip
-	stockRetry                                   time.Time
-	materialFinds                                map[int]residentMaterialFind
-	returning                                    bool
-	defeats                                      int
-	criticalSince                                time.Time
-	lastProgress                                 time.Time
-	review                                       string
-	scriptReview                                 *residentScriptReview
-	activityReview                               *activityReviewTicket
-	resupplied                                   bool
-	clinicVisited                                bool
-	fundingTreatment                             bool
-	alternateSpot                                bool
-	path                                         []int
-	pathFloor, pathX, pathY                      int
-	destination                                  aiWaypoint
-	blockedWalk                                  int
-	escape                                       residentMapEscape
-	routeIndex                                   int
-	routeStarted, routeReturning, routeComplete  bool
-	behaviorScore                                *residentBehaviorScore
-	ledger                                       residentBehaviorLedger
-	spendPending                                 bool
-	spendRoom                                    *residentSpendRoom // #531: pet exchange waiting for a free pet slot
-	nextBehaviorSpend, nextGift                  time.Time
-	livelihood                                   *residentLivelihood
-	nextLifeReview                               time.Time
-	nextCashReturn                               time.Time
-	training                                     residentTrainingTrial
-	helpPoints                                   int
-	milestones                                   map[string]int
-	tradeMerit                                   residentTradeMerit
-	credit                                       residentCredit
-	deliveryStep                                 int
-	freightWalkHome                              bool
-	freightAccount                               residentFreightAccount
-	freightRoadSeconds                           int
-	recentFreightAt                              time.Time
-	recentFreightLeg                             time.Duration
-	nextFreight                                  time.Time
-	progress                                     residentCareerProgress
-	nextBattleReward                             time.Time
-	nextHelpCheck, nextHelpGive, nextHelpReceive time.Time
-	nextLootCheck, nextPublicReply               time.Time
-	nextPetResourceCheck                         time.Time
-	nextVendorOpen, nextVendorBuy, vendorUntil   time.Time
-	stallWalk                                    int                 // 为找摆摊位置已走的步数（#658）
-	listedSince                                  map[*Item]time.Time // stall listing clocks (#646)
-	helpApproachUntil                            time.Time
-	activityFloor, activityWaypoint              int
-	activityRouteAt                              [2]int
-	activityCheckpoints                          []activities.Point
-	activityTask                                 string
-	nextActivityReview                           time.Time
-	script                                       *residentScriptRun
-	katanRoad                                    []aiWaypoint
-	katanConnection                              *Pet
-	katanClinicUntil                             time.Time
-	katanClinicTrainee                           *Pet
-	katanUntil                                   time.Time
-	scriptCheckpoint                             *scriptCheckpoint // a paused script to continue (#657)
-	captureStorage                               *captureStorageTrip
-	shinzoStorage                                *shinzoStorageTrip
-	rescueStorage                                *rescueStorageTrip
-	followStorage                                *followStorageTrip
-	startingTransfer                             *residentTransfer
-	sharedAssist                                 *residentSharedAssist
-	nextScriptHelp                               time.Time
-	sharedAssistHandback                         residentSharedAssistHandback
-	sharedGoalRetry                              time.Time
-	scriptExperience                             map[string]residentScriptExperience
-	scriptSkipNotes                              map[string]time.Time
-	afterSupply                                  *residentActivityReturn
-	tripRetry                                    map[string]time.Time
-	prepTrip                                     *residentPrepTrip // a purchase in another village (#683)
-	earnGoal                                     *residentEarnGoal // gold to earn before a quest (#683)
-	nextScriptTrial, mountHuntUntil              time.Time
-	lastScript                                   string
-	lastScriptUntil                              time.Time
-	followUpUntil                                time.Time
-	activityDetour                               residentActivityDetour
-	fusion                                       residentFusionPlan
-	recordPoint                                  residentRecordPoint // 切换记录点 (#592)
-	fusionTrip                                   *residentFusionTrip
-	fusionWalkFails                              int // unreachable fusion walks in a row
-	lastMoved, lastXPAt                          time.Time
-	lastBattleXP                                 int
+	pendingSupply                  *playerAssistSupply
+	nextSupplyRetry                time.Time
+	nextGearExchange               time.Time
+	nextCraftCredit                time.Time
+	nextFreightCredit              time.Time
+	marlon                         *marlonTrip
+	doctorFirst                    *doctorFirstTrip
+	doctorTraining                 *doctorTraining
+	doctorOut                      *doctorOutbound
+	doctorPet                      *Pet
+	nextDoctor                     time.Time
+	marlonPrep                     *marlonPreparation
+	leaveMarlonUntil, nextMarlon   time.Time
+	babyHuntStarted                time.Time
+	nextRouteCheck                 time.Time
+	nextCraft, nextPetQuest        time.Time
+	campaignVillageRetry           time.Time // #647
+	brudeHelpTarget                int
+	brudeHelpUntil, brudeWaitUntil time.Time
+	craftExperience                map[string]residentCraftExperience
+	nextClinicLoan                 time.Time
+	nextRepaymentMeeting           time.Time
+	repaymentMeeting               *residentRepaymentMeeting
+	nextTravel, retryTrainingRoute time.Time
+	campaignRecallRetry            time.Time            // see residentCampaignRecallRetry
+	trainingRide                   residentTrainingRide // see residentTrainingRideBlocked
+	// 到达练级传送点后，先走到附近无人安全格；不写入存档，重启后重新选。
+	trainingScatterFloor, trainingScatterEncounter, trainingScatterTries int
+	trainingScatter                                                      aiWaypoint
+	trainingRouteStep                                                    int
+	trainingRoute                                                        *residentDungeonRoute
+	trainingWaypoints                                                    []aiWaypoint
+	fishingRetreatWaypoints                                              []aiWaypoint
+	namidaRetreatStep                                                    int
+	gemRestock                                                           *residentGemRestock
+	marjuRoad, yamRoad                                                   *assistRoutePoint
+	jiajiaCrystalRetreat                                                 *residentJiajiaCrystalRetreat
+	nativeRouteID                                                        string
+	nativeRouteCaptureStop                                               bool
+	nativeRouteStep, nativeRouteFailures                                 int
+	nativeRouteRetry                                                     time.Time
+	airportWaitUntil                                                     time.Time
+	quarryPaidRoute                                                      string // Paid walking suffix, independent of the short gate cooldown.
+	nativeRouteFees                                                      map[string]time.Time
+	fordeShortcutLoadout                                                 *residentTrainingLoadout
+	intent                                                               residentIntent
+	disposition                                                          residentDisposition
+	contacts                                                             map[string]residentContact
+	contributions                                                        []residentContribution
+	nextIntent                                                           time.Time
+	nextPracticeShare                                                    time.Time
+	nextSocial                                                           time.Time
+	supportAssembly                                                      *residentSupportAssembly
+	fordeGather                                                          *residentFordeGather
+	recruitmentLeader                                                    *entity
+	recruitmentLearning                                                  bool
+	recruitmentFundsUntil                                                time.Time
+	recruitmentAidBudget                                                 int
+	recruitmentTrace                                                     []assistRouteMove
+	supportPeers                                                         [2]*entity
+	supportRoute                                                         string
+	supportTravelStep                                                    int
+	supportPracticeArea                                                  *data.EncountArea
+	supportGate                                                          *residentSupportGate
+	residentTeamUntil                                                    time.Time
+	residentTeamTravelUntil                                              time.Time
+	gateFare                                                             *residentEarnGoal
+	gateBatch                                                            *residentFareBatch
+	gateForageUntil                                                      time.Time
+	packedForage                                                         *packedForage
+	shinkuSale                                                           *shinkuSaleTrip
+	shinkuArrival                                                        *residentWorkResume // one local check after a reloaded departure
+	gateSaleStopped                                                      bool
+	stockTrip                                                            *residentStockTrip
+	stockRetry                                                           time.Time
+	materialFinds                                                        map[int]residentMaterialFind
+	returning                                                            bool
+	defeats                                                              int
+	criticalSince                                                        time.Time
+	lastProgress                                                         time.Time
+	review                                                               string
+	scriptReview                                                         *residentScriptReview
+	activityReview                                                       *activityReviewTicket
+	resupplied                                                           bool
+	clinicVisited                                                        bool
+	fundingTreatment                                                     bool
+	alternateSpot                                                        bool
+	path                                                                 []int
+	pathFloor, pathX, pathY                                              int
+	destination                                                          aiWaypoint
+	blockedWalk                                                          int
+	escape                                                               residentMapEscape
+	routeIndex                                                           int
+	routeStarted, routeReturning, routeComplete                          bool
+	behaviorScore                                                        *residentBehaviorScore
+	ledger                                                               residentBehaviorLedger
+	spendPending                                                         bool
+	spendRoom                                                            *residentSpendRoom // #531: pet exchange waiting for a free pet slot
+	nextBehaviorSpend, nextGift                                          time.Time
+	livelihood                                                           *residentLivelihood
+	nextLifeReview                                                       time.Time
+	nextCashReturn                                                       time.Time
+	training                                                             residentTrainingTrial
+	helpPoints                                                           int
+	milestones                                                           map[string]int
+	tradeMerit                                                           residentTradeMerit
+	credit                                                               residentCredit
+	deliveryStep                                                         int
+	freightWalkHome                                                      bool
+	freightAccount                                                       residentFreightAccount
+	freightRoadSeconds                                                   int
+	recentFreightAt                                                      time.Time
+	recentFreightLeg                                                     time.Duration
+	nextFreight                                                          time.Time
+	progress                                                             residentCareerProgress
+	nextBattleReward                                                     time.Time
+	nextHelpCheck, nextHelpGive, nextHelpReceive                         time.Time
+	nextLootCheck, nextPublicReply                                       time.Time
+	nextPetResourceCheck                                                 time.Time
+	nextVendorOpen, nextVendorBuy, vendorUntil                           time.Time
+	stallWalk                                                            int                 // 为找摆摊位置已走的步数（#658）
+	listedSince                                                          map[*Item]time.Time // stall listing clocks (#646)
+	helpApproachUntil                                                    time.Time
+	activityFloor, activityWaypoint                                      int
+	activityRouteAt                                                      [2]int
+	activityCheckpoints                                                  []activities.Point
+	activityTask                                                         string
+	nextActivityReview                                                   time.Time
+	script                                                               *residentScriptRun
+	katanRoad                                                            []aiWaypoint
+	katanConnection                                                      *Pet
+	katanClinicUntil                                                     time.Time
+	katanClinicTrainee                                                   *Pet
+	katanUntil                                                           time.Time
+	scriptCheckpoint                                                     *scriptCheckpoint // a paused script to continue (#657)
+	captureStorage                                                       *captureStorageTrip
+	shinzoStorage                                                        *shinzoStorageTrip
+	rescueStorage                                                        *rescueStorageTrip
+	followStorage                                                        *followStorageTrip
+	startingTransfer                                                     *residentTransfer
+	sharedAssist                                                         *residentSharedAssist
+	nextScriptHelp                                                       time.Time
+	sharedAssistHandback                                                 residentSharedAssistHandback
+	sharedGoalRetry                                                      time.Time
+	scriptExperience                                                     map[string]residentScriptExperience
+	scriptSkipNotes                                                      map[string]time.Time
+	afterSupply                                                          *residentActivityReturn
+	tripRetry                                                            map[string]time.Time
+	prepTrip                                                             *residentPrepTrip // a purchase in another village (#683)
+	earnGoal                                                             *residentEarnGoal // gold to earn before a quest (#683)
+	nextScriptTrial, mountHuntUntil                                      time.Time
+	lastScript                                                           string
+	lastScriptUntil                                                      time.Time
+	followUpUntil                                                        time.Time
+	activityDetour                                                       residentActivityDetour
+	fusion                                                               residentFusionPlan
+	recordPoint                                                          residentRecordPoint // 切换记录点 (#592)
+	fusionTrip                                                           *residentFusionTrip
+	fusionWalkFails                                                      int // unreachable fusion walks in a row
+	lastMoved, lastXPAt                                                  time.Time
+	lastBattleXP                                                         int
 }
 
 type aiWaypoint struct {
@@ -363,6 +366,9 @@ func (w *World) stepAIResident(e *entity) {
 	}
 	w.expireResidentSupplyExperience(e)
 	p, r := e.aiActor, e.aiActor.resident
+	if w.stepResidentTrainingScatter(e) {
+		return
+	}
 	// An intervening controller also consumes the chance to resume on arrival.
 	arrival := r.shinkuArrival
 	r.shinkuArrival = nil
@@ -981,7 +987,7 @@ func (w *World) stepResidentRuleAction(e *entity) {
 		if w.aiActors.adaptiveTraining && !r.returning && w.trainResidentNearby(e) {
 			return
 		}
-		if w.aiActors.adaptiveTraining && !r.returning && w.Rules.EncounterRate > 0 && w.game.Battle != nil && e.party == nil &&
+		if w.aiActors.adaptiveTraining && !r.returning && w.Rules.EncounterRate > 0 && w.game.Battle != nil && (e.party == nil || residentLeaderWithHuman(e)) &&
 			e.bus == nil && !noWarpFloors[e.floor] && w.elderPos(e).Floor != e.floor {
 			w.seekResidentTraining(e)
 			return

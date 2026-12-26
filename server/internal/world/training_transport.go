@@ -222,5 +222,8 @@ func (w *World) takeTrainingTransport(p, n *entity, stop trainingTransportStop) 
 		return false
 	}
 	w.warpTo(p, stop.floor, stop.x, stop.y)
+	if p.aiActor != nil && p.aiActor.resident != nil && (p.party == nil || p.isLeader()) {
+		w.startResidentTrainingScatter(p, stop)
+	}
 	return true
 }

@@ -552,7 +552,7 @@ func (w *World) residentScriptTripReady(e *entity, script *activities.Script) bo
 	}
 	if isSeaPass(script.ID) {
 		d := w.importedAssistRoutes[script.ID]
-		return d.program == script && e.floor == script.Floor && e.party == nil && w.canPaySeaPass(e, script.ID)
+		return d.program == script && e.floor == script.Floor && (e.party == nil || residentLeaderWithHuman(e)) && w.canPaySeaPass(e, script.ID)
 	}
 	if d, ok := w.importedAssistRoutes[script.ID]; ok && d.craft != nil && d.craft.remote != nil {
 		quote, reason := w.playerCraftQuote(e, d)
