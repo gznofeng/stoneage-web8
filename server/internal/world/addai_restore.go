@@ -45,31 +45,14 @@ func (w *World) loadAddAITrialProfiles(ctx context.Context, roster *aiActorRoste
 			// 已过 120 的继续由 addAITrialTrain 练到 140。
 			st = &addAITrial{phase: addAIPhaseTrain, initialDone: true, ord: ord, seq: fallbackOrd + 1}
 		}
+		if state.AddAI == nil {
+			// 旧档没有 ord：按存档顺序编号，保证单双数交替；
+			// 不要在这里查找“空槽位”，addAI 可能累积超过 MaxAIResidents 个，
+			// 找不到空槽会死循环并把启动卡死。
+			st.ord = ord
+		}
 		fallbackOrd++
 		slot := ord % MaxAIResidents
-		// 如果两个旧存档的 ord 相同（例如都缺省），依次错开，保留单双数分布。
-		if state.AddAI == nil {
-			used := false
-			for _, p := range roster.profiles {
-				if p.addai != nil && p.residentSlot == slot {
-					used = true
-					break
-				}
-			}
-			if used {
-				for used {
-					slot = (slot + 1) % MaxAIResidents
-					used = false
-					for _, p := range roster.profiles {
-						if p.addai != nil && p.residentSlot == slot {
-							used = true
-							break
-						}
-					}
-				}
-				st.ord = slot
-			}
-		}
 		p := &aiActorProfile{key: key, role: "模拟玩家", starterPet: addAIStarterPet, residentSlot: slot,
 			resident: newAIResident(slot), petCareInitialized: state.PetCareInitialized, addai: st, char: state.Character,
 			goal: state.Goal, history: state.History}
