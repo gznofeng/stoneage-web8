@@ -140,6 +140,7 @@ type entity struct {
 	supersededLoginProgram                       string       // successful start before the login checkpoint callback
 	stay                                         bool         // 原地遇敌（ITEM_useEncounter / UseDeathCounter），走动或传送就取消
 	stayAt                                       time.Time    // 真人下次执行 CHAR_BattleStayLoop 的时间
+	autoResume                                   bool         // 服务端重启后自动恢复在线的真人（无客户端，自动出战斗指令）
 	water                                        int          // 水中呼吸剩下的分钟数（鱼鳃草，CHAR_WORKSTATUSWATER，不存档）
 	lastMerge                                    int64        // 上次加工 / 料理的时间（CHAR_WORKLASTMERGETIME，unix 秒）
 	ground                                       *ground      // 地上的道具 / 石币 / 宠物才有（ground.go）
@@ -240,12 +241,13 @@ type World struct {
 	// Rules 是 config.yaml 的 rules（rules.go），开机时设定，之后只读
 	Rules Rules
 	// panics 是 safe 拦下的 panic 次数
-	panics    atomic.Int64
-	buses     []*entity         // 会走动的 NPC（bus.go tickBuses）
-	warPlace  map[int]*warPlace // 对战场的位置（fmwar.go warPlaces，算一次）
-	qhints    map[int]string    // 事件编号 → 相关 NPC 的提示（quest.go questHints，算一次）
-	qsettable map[int]bool      // 资料里有办法设起来的事件（quest.go questSettable，算一次）
-	floorVers map[int]string    // 楼层资料的版本（floorVer，客户端拿它决定本机存的地图还能不能用）
+	panics       atomic.Int64
+	shuttingDown atomic.Bool       // 关服时保留在线标记
+	buses        []*entity         // 会走动的 NPC（bus.go tickBuses）
+	warPlace     map[int]*warPlace // 对战场的位置（fmwar.go warPlaces，算一次）
+	qhints       map[int]string    // 事件编号 → 相关 NPC 的提示（quest.go questHints，算一次）
+	qsettable    map[int]bool      // 资料里有办法设起来的事件（quest.go questSettable，算一次）
+	floorVers    map[int]string    // 楼层资料的版本（floorVer，客户端拿它决定本机存的地图还能不能用）
 
 	// saves 是存档队列：由一个协程按顺序写库，保证同一角色的新存档不会被旧存档盖掉。
 	// enqueue 按 key 合并：同一个 key 还没写时只换掉要写的内容，不再排一笔（道具栏一秒动 40 次也只写一次），
@@ -358,6 +360,7 @@ func (w *World) Run(ctx context.Context) {
 		residentTicks = ticker.C
 	}
 	w.updateFeatureNPCs() // 设定（Rules）在 New 之后才套上
+	go w.restoreOnlinePlayers()
 	for {
 		if next := w.nextAssistWalk(); !next.Equal(scheduledWalk) {
 			walkTimer.Stop()
@@ -375,6 +378,8 @@ func (w *World) Run(ctx context.Context) {
 		}
 		select {
 		case <-ctx.Done():
+			w.shuttingDown.Store(true)
+			w.persistOnlinePlayers()
 			for _, e := range w.players {
 				if e.aiActor == nil && e.assistTask != nil {
 					if _, ok := villageCrossings[e.assistTask.start.ID]; ok {
@@ -386,6 +391,7 @@ func (w *World) Run(ctx context.Context) {
 			}
 			w.saveFlightLessons()
 			w.persistStayEncounters() // 关服前把当前原地遇敌状态全部落库
+			w.persistOnlinePlayers()  // 关服前把在线名单落库，重启自动恢复
 			// 等存档队列写完再退出
 			done := make(chan struct{})
 			w.saves <- func() { close(done) }
@@ -413,6 +419,7 @@ func (w *World) Run(ctx context.Context) {
 			w.safe(w.tickConfiguredFieldRecovery)
 			w.safe(w.tickPlayerAssistTasks)
 			w.safe(w.tickHumanStayEncounters)
+			w.safe(w.tickAutoResumePlayers)
 		case <-residentTicks:
 			if w.sharedResidentPace() {
 				w.safe(w.tickAIActors)
@@ -497,6 +504,9 @@ func (w *World) ShareFamilies(f *Families) {
 func (w *World) Enter(c store.Character, cl Client) {
 	w.Do(func() {
 		if old := w.players[int(c.ID)]; old != nil {
+			if _, auto := cl.(nopClient); auto && old.aiActor == nil {
+				return // 自动恢复发现真人已经登录，不要顶掉真实会话
+			}
 			old.client.Kick("角色在别处登录")
 			w.leave(old)
 		}
@@ -574,6 +584,7 @@ func (w *World) Enter(c store.Character, cl Client) {
 			cl.Send(&proto.GmMenu{Items: w.gmMenuItems()})
 		}
 		w.restoreStayEncounter(e) // 重启前开着原地遇敌的，上线后恢复
+		w.saveOnlineState(e)      // 重启后需要自动恢复这个真实玩家在线
 		w.log.Info("上线", "char", e.name, "floor", e.floor, "x", e.x, "y", e.y, "gm", e.gm)
 	})
 }
@@ -656,6 +667,9 @@ func (w *World) Leave(charID int, cl Client) <-chan struct{} {
 }
 
 func (w *World) leave(e *entity) {
+	if !w.shuttingDown.Load() {
+		w.clearOnlineState(e)
+	}
 	w.saveStayEncounterState(e) // 下线前立即记录当前原地遇敌状态
 	if e.aiActor == nil {
 		w.keepAssistCheckpoint(e) // before leaving the battle or party can end the task (#659)

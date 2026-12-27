@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"sa/server/internal/activities"
@@ -220,8 +221,8 @@ func main() {
 		}
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	provider, err := readAIProvider()
 	if err != nil {
 		log.Error("AI 模型配置错误", "err", err)
@@ -383,6 +384,17 @@ func main() {
 			lines = append(lines, &server.Line{ID: id, Group: gname, Name: n, World: w})
 		}
 	}
+	// systemd restart 发送 SIGTERM；先标记关服，避免在线玩家被误当成主动下线。
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sigCh)
+	go func() {
+		<-sigCh
+		for _, line := range lines {
+			line.World.BeginShutdown()
+		}
+		cancel()
+	}()
 	// Restore scheduled family battles only after all candidate lines are registered.
 	for _, line := range lines {
 		wg.Add(1)

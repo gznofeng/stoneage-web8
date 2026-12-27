@@ -25,7 +25,7 @@ func battleScreenWait(events int) time.Duration {
 // holdBattleScreen starts the FINAL period for a player with a real client and
 // returns the sequence number the client must echo in BattleDone.
 func (w *World) holdBattleScreen(e *entity, room *battleRoom) int {
-	if e.aiActor != nil {
+	if e.aiActor != nil || e.autoResume {
 		return 0
 	}
 	wait := battleScreenSafety
