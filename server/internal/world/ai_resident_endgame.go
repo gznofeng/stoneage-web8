@@ -48,6 +48,13 @@ func (w *World) stepResidentEndgame(e *entity) bool {
 	if e.aiActor.owner != nil || e.isFollower() || e.fight != nil || e.busy() {
 		return false
 	}
+	if e.party != nil {
+		for _, m := range e.party.slots[1:] {
+			if m != nil && m.fight != nil {
+				return false // 队友还在战斗时不要带队长传送散开，避免拆散队伍
+			}
+		}
+	}
 	if e.aiActor.addai != nil {
 		e.aiActor.addai.finished = true
 	}

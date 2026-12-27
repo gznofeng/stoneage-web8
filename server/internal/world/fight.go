@@ -606,7 +606,9 @@ func (w *World) battleTimeout(room *battleRoom) {
 // flownHome 是 BATTLE_UltimateExtra 里玩家被击飞的后续：传回记录点（CHAR_LASTTALKELDER）、拆队（CHAR_DischargePartyNoMsg）。
 // 魅力与宠物忠诚度的惩罚在 afterTurn 里按事件扣。提示那一句是 H5 加的（原版只在 debug 时说）。
 func (w *World) flownHome(e *entity) {
-	w.leaveParty(e, false)
+	if e.aiActor == nil || e.aiActor.resident == nil {
+		w.leaveParty(e, false)
+	}
 	h := w.elderPos(e)
 	w.placeOnFloor(e, h.Floor, h.X, h.Y, e.dir)
 	w.sysMsg(e, "你被击飞了，回到了记录点。", colorYellow)
@@ -1388,8 +1390,8 @@ func (w *World) endMember(e *entity, win int) string {
 	if !p.Flown {
 		w.syncAIActorPet(e)
 	}
-	if p.Escaped {
-		w.leaveParty(e, false) // 逃走：CHAR_DischargePartyNoMsg（队长逃走就解散）
+	if p.Escaped && (e.aiActor == nil || e.aiActor.resident == nil) {
+		w.leaveParty(e, false) // 真人逃走按原规则离队/解散；居民AI逃走保留队伍，避免挂水雷龙时自动离队
 	}
 	// Rest the designated fish before the settlement save, even if the
 	// player disconnects while looking at the results.

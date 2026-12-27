@@ -189,6 +189,7 @@ type aiActorSave struct {
 	PetCareInitialized bool                                `json:"aiPetCareInitialized,omitempty"`
 	// WorkLedger is the resident's ledger (#615). Older binaries ignore the key.
 	WorkLedger *residentWorkLedger `json:"aiWorkLedger,omitempty"`
+	AddAI      *addAITrialSave     `json:"aiAddAITrial,omitempty"`
 }
 
 type aiActorTemplate struct {
@@ -553,6 +554,9 @@ func (w *World) loadAIActors(ctx context.Context, line, residents int, unified b
 		p.char.Pets = bag.String()
 		roster.profiles = append(roster.profiles, p)
 	}
+	if err := w.loadAddAITrialProfiles(ctx, roster, line); err != nil {
+		return err
+	}
 	roster.workLedgerStats.ResumeInherited = roster.pendingResumes()
 	w.aiActors = roster
 	return nil
@@ -633,7 +637,7 @@ func (w *World) saveAIActor(e *entity) {
 func (w *World) aiActorSnapshot(e *entity, c store.Character) aiActorSave {
 	p := e.aiActor
 	state := aiActorSave{Character: c, Goal: p.goal, PetCareInitialized: p.petCareInitialized,
-		History: slices.Clone(p.history)}
+		History: slices.Clone(p.history), AddAI: p.addai.saveState()}
 	mount := ""
 	if w.rideSprite(e) != 0 {
 		mount = e.pets.Pets[e.pets.Ride].displayName()

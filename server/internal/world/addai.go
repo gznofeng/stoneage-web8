@@ -41,6 +41,32 @@ type addAITrial struct {
 	finished    bool  // 5 转 120 级后停住
 	born        int64 // 创建时刻（/removeai 按出生顺序删除）
 	seq         int   // 同一时刻的顺序
+	ord         int   // /addai 创建顺序，决定终局单双数（0-based）
+}
+
+// addAITrialSave 是 /addai 模拟玩家重启后恢复所需的进行中状态。
+type addAITrialSave struct {
+	Ord         int   `json:"ord,omitempty"`
+	Phase       int   `json:"phase,omitempty"`
+	InitialDone bool  `json:"initialDone,omitempty"`
+	PostTrans   bool  `json:"postTrans,omitempty"`
+	Finished    bool  `json:"finished,omitempty"`
+	Born        int64 `json:"born,omitempty"`
+	Seq         int   `json:"seq,omitempty"`
+}
+
+func (st *addAITrial) saveState() *addAITrialSave {
+	if st == nil {
+		return nil
+	}
+	return &addAITrialSave{Ord: st.ord, Phase: st.phase, InitialDone: st.initialDone, PostTrans: st.postTrans, Finished: st.finished, Born: st.born, Seq: st.seq}
+}
+
+func addAITrialFromSave(s *addAITrialSave) *addAITrial {
+	if s == nil {
+		return nil
+	}
+	return &addAITrial{ord: s.Ord, phase: s.Phase, initialDone: s.InitialDone, postTrans: s.PostTrans, finished: s.Finished, born: s.Born, seq: s.Seq}
 }
 
 func addAITrialProfile(e *entity) bool {
@@ -174,7 +200,7 @@ func (w *World) newAddAITrialProfile(gm *entity, line, ord int) *aiActorProfile 
 	w.addaiSeq++
 	p := &aiActorProfile{key: key, role: "模拟玩家", starterPet: addAIStarterPet, residentSlot: ord % MaxAIResidents,
 		resident: newAIResident(ord % MaxAIResidents), petCareInitialized: true,
-		addai: &addAITrial{phase: addAIPhaseBox, born: w.now().UnixNano(), seq: w.addaiSeq}}
+		addai: &addAITrial{phase: addAIPhaseBox, born: w.now().UnixNano(), seq: w.addaiSeq, ord: ord}}
 	p.resident.circuit = w.fishingResidentCircuit()
 	p.resident.disposition = newResidentDisposition(key)
 	sprite := 100000
