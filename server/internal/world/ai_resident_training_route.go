@@ -644,6 +644,7 @@ func (w *World) grindAIResident(e *entity, anchor aiWaypoint) bool {
 		return true
 	}
 	trial.replacementFloor = 0
+	firstAssignment := trial.start.IsZero()
 	goal, allowed := w.monitorResidentTraining(e, area, anchor)
 	if !allowed {
 		return w.seekResidentTraining(e)
@@ -657,6 +658,13 @@ func (w *World) grindAIResident(e *entity, anchor aiWaypoint) bool {
 		e.aiActor.goal = fmt.Sprintf("前往练级点 (%d,%d)", goal.x, goal.y)
 		w.walkResidentTrainingApproach(e, goal)
 		return true
+	}
+	if firstAssignment && e.aiActor.resident.trainingScatterFloor == 0 {
+		w.startResidentTrainingScatter(e, trainingTransportStop{floor: e.floor, x: e.x, y: e.y, encounter: area.Index})
+		if e.aiActor.resident.trainingScatterFloor != 0 {
+			e.aiActor.goal = "去练级点附近空格"
+			return true
+		}
 	}
 	e.aiActor.goal = "train"
 	markResidentActivity(e, activityTraining)

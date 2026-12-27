@@ -533,10 +533,6 @@ func (w *World) addAITrialTrain(e *entity) {
 		return
 	}
 	floor, x, y := spot.floor, spot.x, spot.y
-	if e.floor != floor || e.x != x || e.y != y {
-		w.placeOnFloor(e, floor, x, y, 0)
-		return
-	}
 	area := w.game.Battle.AreaAt(floor, x, y)
 	if area == nil {
 		// 锚点本身不是遇敌格：在附近 8 格找一个可走的遇敌格。
@@ -547,14 +543,19 @@ func (w *World) addAITrialTrain(e *entity) {
 						continue
 					}
 					if a := w.game.Battle.AreaAt(floor, x+dx, y+dy); a != nil {
-						w.placeOnFloor(e, floor, x+dx, y+dy, 0)
-						area = a
+						x, y, area = x+dx, y+dy, a
 					}
 				}
 			}
 		}
 	}
 	if area == nil {
+		return
+	}
+	here := w.game.Battle.AreaAt(e.floor, e.x, e.y)
+	if e.floor != floor || here == nil || here.Index != area.Index {
+		w.placeOnFloor(e, floor, x, y, 0)
+		w.startResidentTrainingScatter(e, trainingTransportStop{floor: floor, x: x, y: y, encounter: area.Index})
 		return
 	}
 	w.startWildBattle(e, area, wildEncounterGem)
