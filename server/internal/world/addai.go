@@ -225,7 +225,14 @@ func (w *World) stepAddAITrial(e *entity) bool {
 		return true // 战斗中不传送/不做新手动作
 	}
 	if st.finished {
-		return true // 5 转 120 后试验脚本完成，留在精灵王处
+		// 旧档在 5 转 120 就把试验标记为 finished；继续把它送到 140，
+		// 140 之后的挂铜/水雷龙由 stepResidentEndgame 接管。
+		if e.char.Trans >= transMax && e.char.Level < MaxLevel {
+			st.finished = false
+			w.addAITrialTrain(e)
+			return true
+		}
+		return true
 	}
 	if st.postTrans {
 		w.addAITrialEnsurePostTrans(e)
@@ -290,6 +297,10 @@ func (w *World) stepAddAITrial(e *entity) bool {
 		return true // 还有点数未分配，下个 tick 再试
 	}
 	if e.char.Trans >= transMax {
+		if e.char.Level < MaxLevel {
+			w.addAITrialTrain(e)
+			return true
+		}
 		st.finished = true
 		w.recordAIProfile(e.aiActor, "满级", fmt.Sprintf("5 转 Lv.%d，试验脚本完成", e.char.Level))
 		return true

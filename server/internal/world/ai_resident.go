@@ -361,14 +361,17 @@ func (w *World) startAIResident(p *aiActorProfile) {
 }
 
 func (w *World) stepAIResident(e *entity) {
+	if w.stepResidentTrainingScatter(e) {
+		return
+	}
+	if w.stepResidentEndgame(e) {
+		return
+	}
 	if w.stepAddAITrial(e) {
 		return
 	}
 	w.expireResidentSupplyExperience(e)
 	p, r := e.aiActor, e.aiActor.resident
-	if w.stepResidentTrainingScatter(e) {
-		return
-	}
 	// An intervening controller also consumes the chance to resume on arrival.
 	arrival := r.shinkuArrival
 	r.shinkuArrival = nil
