@@ -548,6 +548,10 @@ func (w *World) Enter(c store.Character, cl Client) {
 		}
 
 		e.pets = w.loginPets(c.Pets)
+		if maxAllPetMagic(e.pets) {
+			e.char.Pets = e.pets.String()
+			w.saveProgress(e)
+		}
 		for _, pet := range e.pets.Pets {
 			w.resetEggTimer(pet) // CHAR_ResetPetEggFusionTime：上线时宠物栏里的蛋重新计时（离线不算）
 		}

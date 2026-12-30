@@ -115,3 +115,66 @@ func FillAllMaxMagic(ctx context.Context, db store.Store) (int, error) {
 	}
 	return changed, nil
 }
+
+func maxPetMagic(p *Pet) bool {
+	if p == nil {
+		return false
+	}
+	if p.Mag == nil {
+		p.Mag = &battle.MagicSkill{}
+	}
+	return maxMagicProficiencyAndResist(p.Mag)
+}
+
+func maxAllPetMagic(b *petBag) bool {
+	if b == nil {
+		return false
+	}
+	changed := false
+	for _, p := range b.Pets {
+		if maxPetMagic(p) {
+			changed = true
+		}
+	}
+	for _, p := range b.Pool {
+		if maxPetMagic(p) {
+			changed = true
+		}
+	}
+	return changed
+}
+
+// FillAllMaxPetMagic 启动时把全部角色宠物栏（含交付/寄放 Pool）以及账号宠物仓的宠物魔法与魔抗补满到 100。
+func FillAllMaxPetMagic(ctx context.Context, db store.Store) (int, error) {
+	chars, err := db.AllCharacters(ctx)
+	if err != nil {
+		return 0, err
+	}
+	changed := 0
+	for _, c := range chars {
+		bag := parsePets(c.Pets)
+		if !maxAllPetMagic(bag) {
+			continue
+		}
+		c.Pets = bag.String()
+		if err := db.SaveProgress(ctx, c); err != nil {
+			return changed, err
+		}
+		changed++
+	}
+	rows, err := db.KVWithPrefix(ctx, "pet-depot:")
+	if err != nil {
+		return changed, err
+	}
+	for key, value := range rows {
+		bag := parsePets(value)
+		if !maxAllPetMagic(bag) {
+			continue
+		}
+		if err := db.PutKV(ctx, key, bag.String()); err != nil {
+			return changed, err
+		}
+		changed++
+	}
+	return changed, nil
+}
