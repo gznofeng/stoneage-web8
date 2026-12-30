@@ -475,7 +475,7 @@ func (w *World) addAITrialEnsureBattlePet(e *entity, rideSlot int) {
 }
 
 // addAITrialDestination 只能从「便捷传送」练级白名单（warpSpots 的 lv.*）里选点，按 game.html 的等级段切换。
-func addAITrialDestination(level int) string {
+func addAITrialDestination(level, trans int) string {
 	switch {
 	case level < 15:
 		return "lv.keao" // 柯奥山小洞窟（1～15）
@@ -489,6 +489,10 @@ func addAITrialDestination(level int) string {
 		return "lv.caishi" // 吉鲁采石场（55～61）
 	case level < 90:
 		return "lv.fengcheng" // 亚伊欧城区（65～75，稳妥练到 90）
+	case trans >= transMax && level >= transMinLevel:
+		// 5 转 120～139：波拉岛 140 水雷龙会因“超过人物 10 级就逃跑”而永远拿不到经验，
+		// 先到凯菈村北边（101～110 级怪）升到 140，再由 stepResidentEndgame 分流挂铜/水雷龙。
+		return "lv.kaila100"
 	default:
 		return "lv.bola" // 五十年前的波拉岛（90～120）
 	}
@@ -554,7 +558,7 @@ func (w *World) addAITrialTrain(e *entity) {
 			pet.HP = mh
 		}
 	}
-	spot, ok := warpSpots[addAITrialDestination(e.char.Level)]
+	spot, ok := warpSpots[addAITrialDestination(e.char.Level, e.char.Trans)]
 	if !ok {
 		return
 	}

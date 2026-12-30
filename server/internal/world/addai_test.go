@@ -169,3 +169,20 @@ func TestAddAITrialRemoveOldest(t *testing.T) {
 		}
 	})
 }
+
+// 5 转 120～139 不能留在波拉岛打 140 水雷龙（逃跑规则会让它永远停在 124 级），
+// 要先去凯菈村北边升到 140；到 140 后由 stepResidentEndgame 分流。
+func TestAddAITrialFifthRebirthTrainingDestination(t *testing.T) {
+	if got := addAITrialDestination(124, transMax); got != "lv.kaila100" {
+		t.Fatalf("5转124级应去 lv.kaila100，实际 %q", got)
+	}
+	if got := addAITrialDestination(139, transMax); got != "lv.kaila100" {
+		t.Fatalf("5转139级应去 lv.kaila100，实际 %q", got)
+	}
+	if got := addAITrialDestination(119, transMax); got != "lv.bola" {
+		t.Fatalf("5转119级仍走 lv.bola，实际 %q", got)
+	}
+	if got := addAITrialDestination(120, transMax-1); got != "lv.bola" {
+		t.Fatalf("4转120级不走5转分支，实际 %q", got)
+	}
+}
