@@ -542,6 +542,10 @@ func (w *World) Enter(c store.Character, cl Client) {
 			e.char.MP = min(e.char.MP, limit)
 			w.saveProgress(e)
 		}
+		if w.fillProfessionSkillsMax(&e.char.ProfessionSkills, e.char.Profession) {
+			e.char.ProfessionPoints = 0
+			w.saveProgress(e)
+		}
 
 		e.pets = w.loginPets(c.Pets)
 		for _, pet := range e.pets.Pets {

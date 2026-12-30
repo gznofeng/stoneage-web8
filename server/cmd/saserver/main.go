@@ -208,6 +208,12 @@ func main() {
 		log.Error("换算经验存档失败", "err", err)
 		os.Exit(1)
 	}
+	if filled, err := world.FillAllProfessionSkills(context.Background(), db, game); err != nil {
+		log.Error("补满职业技能失败", "err", err)
+		os.Exit(1)
+	} else if filled > 0 {
+		log.Info("已补满职业技能", "characters", filled)
+	}
 	if cfg.MigratePetTemplateSkills {
 		backup := fmt.Sprintf("%s.pre-581-%s.bak", cfg.DB, time.Now().Format("20060102-150405"))
 		_, err := world.MigratePetTemplateSkills(context.Background(), db, game.Battle, backup, log)

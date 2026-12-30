@@ -14,7 +14,7 @@ const (
 	seqProfessionShop       = 530
 	seqProfessionConfirm    = 531
 	professionSkillsPerPage = 7
-	maxProfessionSkills     = 26
+	maxProfessionSkills     = 31
 )
 
 type learnedProfessionSkill struct {
