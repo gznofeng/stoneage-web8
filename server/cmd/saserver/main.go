@@ -214,6 +214,12 @@ func main() {
 	} else if filled > 0 {
 		log.Info("已补满职业技能", "characters", filled)
 	}
+	if filledMagic, err := world.FillAllMaxMagic(context.Background(), db); err != nil {
+		log.Error("补满魔法失败", "err", err)
+		os.Exit(1)
+	} else if filledMagic > 0 {
+		log.Info("已补满魔法和魔抗", "characters", filledMagic)
+	}
 	if cfg.MigratePetTemplateSkills {
 		backup := fmt.Sprintf("%s.pre-581-%s.bak", cfg.DB, time.Now().Format("20060102-150405"))
 		_, err := world.MigratePetTemplateSkills(context.Background(), db, game.Battle, backup, log)

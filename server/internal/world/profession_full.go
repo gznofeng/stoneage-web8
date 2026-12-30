@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"sort"
 
+	"sa/server/internal/battle"
 	"sa/server/internal/data"
 	"sa/server/internal/store"
 )
@@ -67,6 +68,46 @@ func FillAllProfessionSkills(ctx context.Context, db store.Store, game *data.Gam
 		}
 		c.ProfessionSkills = value
 		c.ProfessionPoints = 0
+		if err := db.SaveProgress(ctx, c); err != nil {
+			return changed, err
+		}
+		changed++
+	}
+	return changed, nil
+}
+
+// maxMagicProficiencyAndResist 把地水火风魔法熟练度与魔抗都设为 100；保留材料与其他经验栏。
+func maxMagicProficiencyAndResist(m *battle.MagicSkill) bool {
+	if m == nil {
+		return false
+	}
+	changed := false
+	for i := 0; i < 4; i++ {
+		if m.Lv[i] != 100 {
+			m.Lv[i] = 100
+			changed = true
+		}
+		if m.Res[i] != 100 {
+			m.Res[i] = 100
+			changed = true
+		}
+	}
+	return changed
+}
+
+// FillAllMaxMagic 启动时给全部已存在角色（离线/在线存档）把魔法熟练度与魔抗补满到 100。
+func FillAllMaxMagic(ctx context.Context, db store.Store) (int, error) {
+	chars, err := db.AllCharacters(ctx)
+	if err != nil {
+		return 0, err
+	}
+	changed := 0
+	for _, c := range chars {
+		m := parseMagic(c.Magic)
+		if !maxMagicProficiencyAndResist(m) {
+			continue
+		}
+		c.Magic = magicString(m)
 		if err := db.SaveProgress(ctx, c); err != nil {
 			return changed, err
 		}

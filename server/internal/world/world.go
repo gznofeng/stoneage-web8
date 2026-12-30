@@ -552,6 +552,10 @@ func (w *World) Enter(c store.Character, cl Client) {
 			w.resetEggTimer(pet) // CHAR_ResetPetEggFusionTime：上线时宠物栏里的蛋重新计时（离线不算）
 		}
 		e.magic = parseMagic(c.Magic)
+		if maxMagicProficiencyAndResist(e.magic) {
+			e.char.Magic = magicString(e.magic)
+			w.saveProgress(e)
+		}
 		e.addExp = parseAddExp(c.AddExp)
 		e.book = parseAddressBook(c.AddressBook)
 		e.fmc = parseFmChar(c.Family)
