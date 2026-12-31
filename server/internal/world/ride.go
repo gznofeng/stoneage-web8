@@ -32,6 +32,9 @@ func learnRide(e *entity) int {
 // Do not dismount on missing data, unequipped gear or a lost licence.
 func (w *World) loginPets(raw string) *petBag {
 	b := parsePets(raw)
+	for _, pet := range b.Pets {
+		w.migrateFifthRebirthGiftPet(pet)
+	}
 	if b.Ride < 0 || w.game.Ride == nil {
 		return b
 	}

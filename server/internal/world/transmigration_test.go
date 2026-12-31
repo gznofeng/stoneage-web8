@@ -1,6 +1,7 @@
 package world
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,30 @@ func transNPC(t *testing.T, w *World) *entity {
 		t.Fatalf("精灵王应在 32021 (31,28)：%+v", n)
 	}
 	return n
+}
+
+// 5 转赠送机暴的初始预计总成长应为 6.20（客户端显示两位小数）。
+func TestFifthRebirthGiftMechRexGrowth(t *testing.T) {
+	w, _, _ := setup(t)
+	w.Do(func() {
+		pet := w.petFromEnemy(w.game.Battle.Enemies[1381])
+		w.shapeFifthRebirthGiftPet(pet)
+		ext := w.petExt(pet)
+		total := (float64(ext.Grow[0]) + float64(ext.Grow[1]) + float64(ext.Grow[2]) + float64(ext.Grow[3])/100) / 100
+		if math.Abs(total-6.20) > 0.005 {
+			t.Fatalf("5转机暴预计总成长应显示6.20，实际 %.4f（Grow=%v）", total, ext.Grow)
+		}
+		if pet.Alloc != fifthRebirthGiftAlloc || pet.Rank != 0 {
+			t.Fatalf("5转机暴成长率/档次不对：alloc=%v rank=%d", pet.Alloc, pet.Rank)
+		}
+		// 旧存档里已升过级的赠送机暴只改成长率，不回退当前数值。
+		old := w.petFromEnemy(w.game.Battle.Enemies[1381])
+		old.Level, old.Vital, old.Str, old.Tgh, old.Dex = 50, 123, 456, 789, 321
+		w.migrateFifthRebirthGiftPet(old)
+		if old.Alloc != fifthRebirthGiftAlloc || old.Vital != 123 || old.Str != 456 || old.Tgh != 789 || old.Dex != 321 {
+			t.Fatalf("迁移旧机暴不应回退当前数值：alloc=%v stats=%v", old.Alloc, [4]int{old.Vital, old.Str, old.Tgh, old.Dex})
+		}
+	})
 }
 
 // enemyPet 用敌人编号做一只宠物（等级、主人另设）。

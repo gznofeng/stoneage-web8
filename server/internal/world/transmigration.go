@@ -302,6 +302,53 @@ func (w *World) transYesMsg(p, n *entity, tensei, k int) {
 // 身上道具栏（CHAR_getItemIndex 0..CHAR_MAXITEMHAVE）里的碎片全部 CHAR_DelItem，不碰寄放仓库（CHAR_POOLITEM）；
 // 只有第 6 转的条件（同文件 686-694）才要求带 15 个。owner 12-09 决定照原版（#83），一至五转也收走。
 // GM 的 trans 指令（char/chatmagic.c:5418 CHAR_CHAT_DEBUG_Trans）不走这里，原版也不收碎片。
+// 5 转赠送的机暴「帖拉所伊朵」统一给初始预计成长 6.20。
+// 目标档：Alloc=[30,46,32,25]、Rank=0；petExt 按 4.75 倍中值计算后，
+// 客户端「总成长 预计」显示 6.20（Grow≈[269,209,131,1142]）。
+const (
+	fifthRebirthGiftEnemyID = 1381 // 转生帖拉所伊朵（模板 304）
+	fifthRebirthGiftTempNo  = 304
+)
+
+var fifthRebirthGiftAlloc = [4]int{30, 46, 32, 25}
+
+func (w *World) shapeFifthRebirthGiftPet(pet *Pet) {
+	if pet == nil || pet.TempNo != fifthRebirthGiftTempNo {
+		return
+	}
+	pet.Alloc = fifthRebirthGiftAlloc
+	pet.Rank = 0
+	t := w.game.Battle.Temps[pet.TempNo]
+	if t == nil {
+		return
+	}
+	grow := t.InitNum
+	pet.Vital, pet.Str, pet.Tgh, pet.Dex = grow*pet.Alloc[0], grow*pet.Alloc[1], grow*pet.Alloc[2], grow*pet.Alloc[3]
+	pet.Born = &[4]int{pet.Vital, pet.Str, pet.Tgh, pet.Dex}
+	pet.HP = w.petMaxHP(pet)
+}
+
+// migrateFifthRebirthGiftPet 给旧存档里尚未转生过的 5 转赠送机暴补上 6.20 预计成长。
+// 已升过级的宠物只改成长率，不回退当前数值；1 级宠物同步重置初始数值。
+func (w *World) migrateFifthRebirthGiftPet(pet *Pet) {
+	if pet == nil || pet.EnemyID != fifthRebirthGiftEnemyID || pet.Trans != 0 {
+		return
+	}
+	if pet.Alloc == fifthRebirthGiftAlloc && pet.Rank == 0 {
+		return
+	}
+	pet.Alloc = fifthRebirthGiftAlloc
+	pet.Rank = 0
+	if pet.Level == 1 {
+		if t := w.game.Battle.Temps[pet.TempNo]; t != nil {
+			grow := t.InitNum
+			pet.Vital, pet.Str, pet.Tgh, pet.Dex = grow*pet.Alloc[0], grow*pet.Alloc[1], grow*pet.Alloc[2], grow*pet.Alloc[3]
+			pet.Born = &[4]int{pet.Vital, pet.Str, pet.Tgh, pet.Dex}
+			pet.HP = w.petMaxHP(pet)
+		}
+	}
+}
+
 func (w *World) transmigrate(p *entity, arg string, village int) (completed bool) {
 	c := &p.char
 	next := c.Trans + 1
@@ -324,6 +371,9 @@ func (w *World) transmigrate(p *entity, arg string, village int) (completed bool
 	w.transReset(p)
 	if en := w.game.Battle.Enemies[present]; en != nil && p.pets.free() >= 0 {
 		pet := w.petFromEnemy(en) // NPC_TransmigrationAddPet：ENEMY_createPetFromEnemyIndex
+		if next == 5 {
+			w.shapeFifthRebirthGiftPet(pet)
+		}
 		w.addPet(p, pet)
 		w.sysMsg(p, "拿到"+pet.Name+"。", colorWhite)
 	}
