@@ -170,19 +170,38 @@ func TestAddAITrialRemoveOldest(t *testing.T) {
 	})
 }
 
-// 5 转 120～139 不能留在波拉岛打 140 水雷龙（逃跑规则会让它永远停在 124 级），
-// 要先去凯菈村北边升到 140；到 140 后由 stepResidentEndgame 分流。
+// 5 转 120～124 先在凯菈村北边过渡，125 级后转去波拉岛打 140 水雷龙练到 140，
+// 由 stepResidentEndgame 分流挂铜/水雷龙。
 func TestAddAITrialFifthRebirthTrainingDestination(t *testing.T) {
 	if got := addAITrialDestination(124, transMax); got != "lv.kaila100" {
 		t.Fatalf("5转124级应去 lv.kaila100，实际 %q", got)
 	}
-	if got := addAITrialDestination(139, transMax); got != "lv.kaila100" {
-		t.Fatalf("5转139级应去 lv.kaila100，实际 %q", got)
+	if got := addAITrialDestination(125, transMax); got != "lv.bola" {
+		t.Fatalf("5转125级应去 lv.bola 打140水雷龙，实际 %q", got)
+	}
+	if got := addAITrialDestination(139, transMax); got != "lv.bola" {
+		t.Fatalf("5转139级应去 lv.bola，实际 %q", got)
 	}
 	if got := addAITrialDestination(119, transMax); got != "lv.bola" {
 		t.Fatalf("5转119级仍走 lv.bola，实际 %q", got)
 	}
 	if got := addAITrialDestination(120, transMax-1); got != "lv.bola" {
 		t.Fatalf("4转120级不走5转分支，实际 %q", got)
+	}
+}
+
+// 5 转 125 级后在波拉岛遇到 140 水雷龙不能逃跑，否则又会卡在 125 级。
+func TestAddAITrialFifthRebirthStaysForPolaDragon(t *testing.T) {
+	if !addAITrialShouldEscape(124, transMax, 140) {
+		t.Fatal("5转124级在波拉岛遇到140怪仍应逃跑")
+	}
+	if addAITrialShouldEscape(125, transMax, 140) {
+		t.Fatal("5转125级在波拉岛不应逃跑，应打140水雷龙")
+	}
+	if addAITrialShouldEscape(139, transMax, 140) {
+		t.Fatal("5转139级在波拉岛不应逃跑")
+	}
+	if !addAITrialShouldEscape(120, transMax-1, 140) {
+		t.Fatal("4转120级在波拉岛仍应按等级差逃跑")
 	}
 }

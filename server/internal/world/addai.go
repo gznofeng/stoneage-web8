@@ -489,13 +489,24 @@ func addAITrialDestination(level, trans int) string {
 		return "lv.caishi" // 吉鲁采石场（55～61）
 	case level < 90:
 		return "lv.fengcheng" // 亚伊欧城区（65～75，稳妥练到 90）
+	case trans >= transMax && level >= 125:
+		// 5 转 125 级后直接去波拉岛打 140 水雷龙，快速练到 140 再分流。
+		return "lv.bola"
 	case trans >= transMax && level >= transMinLevel:
-		// 5 转 120～139：波拉岛 140 水雷龙会因“超过人物 10 级就逃跑”而永远拿不到经验，
-		// 先到凯菈村北边（101～110 级怪）升到 140，再由 stepResidentEndgame 分流挂铜/水雷龙。
+		// 5 转 120～124：先在凯菈村北边（101～110 级怪）过渡到 125。
 		return "lv.kaila100"
 	default:
 		return "lv.bola" // 五十年前的波拉岛（90～120）
 	}
+}
+
+// addAITrialShouldEscape 控制波拉岛的避险逃跑：比人物高 10 级以上就逃；
+// 但 5 转 125 级后要留下打 140 水雷龙，不能再触发逃跑。
+func addAITrialShouldEscape(level, trans, maxEnemy int) bool {
+	if trans >= transMax && level >= 125 {
+		return false
+	}
+	return maxEnemy > level+10
 }
 
 // addAITrialBattleCommands 是试验模拟玩家的简单指令：人宠都攻击血量最少的敌人，不逃跑不捕捉。
@@ -520,8 +531,9 @@ func (w *World) addAITrialBattleCommands(e *entity) {
 	if target < 0 {
 		return
 	}
-	if e.floor == 500 && maxEnemy > e.char.Level+10 {
-		// 五十年前的波拉岛混有 140 级怪；遇到比人物高 10 级以上的就逃跑，避免被压级。
+	if e.floor == 500 && addAITrialShouldEscape(e.char.Level, e.char.Trans, maxEnemy) {
+		// 五十年前的波拉岛混有 140 级怪；5 转 125 级前遇到比人物高 10 级以上的就逃跑，避免被压级；
+		// 5 转 125 级后按用户要求留下打 140 水雷龙，不再逃跑。
 		if player.Alive() && ft.cmd == nil {
 			ft.cmd = &battle.Command{Kind: battle.Escape, Target: -1}
 		}
